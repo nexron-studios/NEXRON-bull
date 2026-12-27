@@ -410,9 +410,22 @@ html.dark {
 }
 
 /* Phones: keep bars and the composer clear of the notch and the home indicator. */
+/* In a home screen app iOS blurs the notch and about 32 px below it; an opaque fixed bar over the
+   notch changed nothing (27.12.2026). Measured on an iPhone: 24 px lower, the bars' text is sharp.
+   `min`: nothing without a notch. */
+:root {
+  --notch: env(safe-area-inset-top);
+}
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :root {
+      --notch: calc(env(safe-area-inset-top) + min(24px, env(safe-area-inset-top)));
+    }
+  }
+}
 /* `--safe-top`: 0 while the bridge notice sits above the page and takes the notch (App.vue). */
 @utility pt-safe {
-  padding-top: var(--safe-top, env(safe-area-inset-top));
+  padding-top: var(--safe-top, var(--notch));
 }
 /* `--safe-bottom`: 0 while the keyboard covers the home indicator (App.vue). */
 @utility pb-safe {
