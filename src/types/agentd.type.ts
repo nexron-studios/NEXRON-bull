@@ -203,6 +203,11 @@ export interface SessionSummaryProps {
   modified_ms: number
 }
 
+/** What a tab needs to go on with a session; a tab of the default profile names none. */
+export type ResumableSession = Omit<SessionSummaryProps, 'profile' | 'modified_ms'> & {
+  profile: string | null
+}
+
 /** One subagent's own transcript: only its tool calls and results, results without content. */
 export interface SubagentTranscript {
   agent_id: string
@@ -339,6 +344,8 @@ export type AgentdEvent =
   /** `/clear` is on its way; Claude then reports the new session in `system`/`init` */
   | { type: 'cleared'; id: number | null; tab: string }
   | { type: 'deleted'; id: number | null; session_id: string }
+  /** `session_id` is the copy's */
+  | { type: 'branched'; id: number | null; session_id: string }
   | { type: 'running'; id: number | null; tabs: string[] }
   /** `closed`: tabs some app removed lately; an agentd from before removal sync sends none */
   | { type: 'tabs'; id: number | null; tabs: TabInfoProps[]; closed?: string[] }
@@ -474,6 +481,8 @@ export type AgentdRequest =
       session_id: string
       is_fresh: boolean
     }
+  /** Copies a session under a new id; `title` names the copy until its next prompt */
+  | { op: 'branch_session'; profile: string | null; session_id: string; title: string }
   | { op: 'running' }
   | { op: 'tabs' }
   /** `force` asks Anthropic again sooner than every 90 s (at most every 15 s) */

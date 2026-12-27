@@ -220,6 +220,21 @@ fn resumes_a_used_session_even_without_transcript() {
 }
 
 #[test]
+fn branches_a_session_beside_the_original() {
+    let mut agentd = Agentd::spawn_in_home(&temp_dir("branch-home"));
+    let profile = temp_dir("branch-profile");
+    let project = profile.join("projects").join("C--work");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("s20.jsonl"), "{\"sessionId\":\"s20\"}\n").unwrap();
+
+    agentd.send(json!({ "id": 6, "op": "branch_session", "profile": profile, "session_id": "s20", "title": "Kalender (Kopie)" }));
+    let branched = agentd.expect(|e| e["type"] == "branched" && e["id"] == 6);
+    let branch = branched["session_id"].as_str().unwrap();
+    assert_ne!(branch, "s20");
+    assert!(project.join(format!("{branch}.jsonl")).is_file() && project.join("s20.jsonl").is_file());
+}
+
+#[test]
 fn moves_a_stopped_session_to_another_profile() {
     let mut agentd = Agentd::spawn();
     let (from, to) = (temp_dir("move-from"), temp_dir("move-to"));

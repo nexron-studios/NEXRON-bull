@@ -11,11 +11,12 @@ use serde_json::{json, Value};
 
 use crate::catalog;
 use crate::claude;
-use crate::daemon::Daemon;
-use crate::paths::find_transcript;
+use crate::daemon::{Daemon, DaemonError};
+use crate::paths::{find_transcript, profile_dir};
 use crate::protocol::Event;
 use crate::session_move::Carried;
 use crate::titles;
+use crate::transfer;
 
 /// One message to name: the session it went to, its account and its text.
 pub(crate) struct TitleRequest {
@@ -100,6 +101,13 @@ impl<W: Write + Send + 'static> Daemon<W> {
         if let Some(title) = title {
             self.titles.set(&carried.session_id, &title, now_ms());
         }
+    }
+
+    pub(crate) fn branch_session(&self, id: Option<u64>, profile: Option<PathBuf>, session_id: &str, title: &str) -> Result<(), DaemonError> {
+        let branch = transfer::branch_session(&profile_dir(profile)?, session_id)?;
+        self.titles.set(&branch, title, now_ms());
+        self.emit(&Event::Branched { id, session_id: branch });
+        Ok(())
     }
 
     /// `retitle` names a chat after the messages Bull sends. One that gets its prompts from outside

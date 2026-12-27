@@ -22,6 +22,7 @@ import { useRememberedSettingsStore } from '@/stores/rememberedSettings'
 import { useSavedTabsStore } from '@/stores/savedTabs'
 import { useShellRunsStore, type ShellRun } from '@/stores/shellRuns'
 import { useClaudeModelsStore } from '@/stores/claudeModels'
+import { useSideQuestionsStore } from '@/stores/sideQuestions'
 import { useSlashCommandsStore } from '@/stores/slashCommands'
 import { useWorktreeSettingsStore } from '@/stores/worktreeSettings'
 import type {
@@ -31,7 +32,7 @@ import type {
   ChatMessage,
   PromptBlock,
   ProfileProps,
-  SessionSummaryProps
+  ResumableSession
 } from '@/types/agentd.type'
 import {
   applyEvent,
@@ -602,7 +603,7 @@ export const useChatStore = defineStore(
       drop: (id) => drop(id)
     })
 
-    const resume = (session: SessionSummaryProps, machine: Machine) => {
+    const resume = (session: ResumableSession, machine: Machine) => {
       // Continued on purpose: it belongs in the lists again once its tab closes.
       useHiddenSessionsStore().unhide([hiddenKeyOf(machine, session.account, session.session_id)])
       const open = tabs.value.find(
@@ -1050,6 +1051,8 @@ export const useChatStore = defineStore(
       if (running.includes(id)) throw new ClearRefusedError('still_running')
       if (tabOf(id)?.sessionId !== sessionId) throw new ClearRefusedError('session_changed')
       update(id, (t) => withNewSession(t, crypto.randomUUID()))
+      // No Claude ran, so agentd sends no `cleared` they would go with.
+      useSideQuestionsStore().forget(id)
       refreshRecent(machine)
     }
 
@@ -1109,6 +1112,7 @@ export const useChatStore = defineStore(
       useHeldPromptsStore().takeAll(id)
       useShellRunsStore().forget(id)
       useSlashCommandsStore().forget(id)
+      useSideQuestionsStore().forget(id)
       useClaudeModelsStore().forget(id)
       useConnectorSetupStore().set(id, null)
       if (tab?.sessionId) useRememberedSettingsStore().remember(tab.sessionId, tab)

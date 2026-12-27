@@ -20,8 +20,14 @@ export const useSlashMenu = (tabId: MaybeRefOrGetter<string>, query: Ref<string>
         bullCommandList.map((name) => [name, t(`prompt_input.bull_commands.${name}`)])
       ) as Record<BullCommand, string>
   )
+  const bullHints = computed(() => ({
+    btw: t('prompt_input.bull_hints.btw'),
+    plan: t('prompt_input.bull_hints.plan'),
+    copy: t('prompt_input.bull_hints.copy'),
+    branch: t('prompt_input.bull_hints.branch')
+  }))
   const commands = computed(() =>
-    menuCommandsOf(listed.value, store.handled, bullDescriptions.value)
+    menuCommandsOf(listed.value, store.handled, bullDescriptions.value, bullHints.value)
   )
   const { results } = useFuse(query, commands, {
     fuseOptions: COMMAND_FUSE_OPTIONS,

@@ -5,7 +5,7 @@ import type { Machine } from '@/api/services/agentd.service'
 import { useIsPhone } from '@/composables/useViewport'
 import { useChatStore } from '@/stores/chat'
 import { useTerminalStore } from '@/stores/terminals'
-import type { SessionSummaryProps } from '@/types/agentd.type'
+import type { ResumableSession } from '@/types/agentd.type'
 
 /**
  * Opening a chat from anywhere (tab bar, rail, overview) shows it: the chat page on a desktop, the
@@ -40,7 +40,7 @@ export const useChatNavigation = () => {
   }
 
   /** A finished session: its open tab, or a new tab that continues it. */
-  const resumeChat = (session: SessionSummaryProps, machine: Machine) => {
+  const resumeChat = (session: ResumableSession, machine: Machine) => {
     shownTerminalId.value = null
     chat.resume(session, machine)
     if (activeId.value) void showChat(activeId.value)

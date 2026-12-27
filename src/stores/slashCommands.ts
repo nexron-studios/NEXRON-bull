@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { agentdService } from '@/api/services/agentd.service'
 import type { AgentdEvent, SlashCommandProps } from '@/types/agentd.type'
+import { isCustomCommand } from '@/utils/slashCommands'
 
 /**
  * Runs a slash command the app handles itself, for the tab it was typed in; `args` is what
@@ -39,6 +40,9 @@ export const useSlashCommandsStore = defineStore('slashCommands', () => {
   const run = (tabId: string, name: string, args: string): boolean => {
     const handler = handlers.value.get(name)
     if (!handler) return false
+    // The user's own command of that name goes before Bull's.
+    if (commandsOf(tabId).some((command) => command.name === name && isCustomCommand(command)))
+      return false
     return handler(tabId, args) !== false
   }
 

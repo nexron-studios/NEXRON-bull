@@ -80,6 +80,9 @@ pub enum Request {
     Branch { cwd: String },
     /// Deletes a stopped session's transcript, subagent folder and checkpoints in that profile.
     DeleteSession { profile: Option<PathBuf>, session_id: String },
+    /// Copies a session under a new id in the same profile, like the terminal's `/branch`: both go
+    /// on from here on their own. `title` names the copy until its next prompt.
+    BranchSession { profile: Option<PathBuf>, session_id: String, title: String },
     /// The tool calls of every subagent the session started, from their own transcripts.
     SubagentHistory { profile: Option<PathBuf>, session_id: String },
     /// Creates `~/.claude-<name>` (a-z, 0-9, -) for a new account; refuses an existing folder.
@@ -374,6 +377,8 @@ pub enum Event {
     /// `/clear` is on its way; Claude then reports the new session in `system`/`init`.
     Cleared { id: Option<u64>, tab: String },
     Deleted { id: Option<u64>, session_id: String },
+    /// `session_id` is the copy's.
+    Branched { id: Option<u64>, session_id: String },
     Running { id: Option<u64>, tabs: Vec<String> },
     /// `closed`: tabs some app removed lately, which no other app should show any more.
     Tabs { id: Option<u64>, tabs: Vec<TabInfo>, closed: Vec<String> },

@@ -4,7 +4,23 @@ import type { SlashCommandProps } from '@/types/agentd.type'
  * Commands Bull lists first, in this order. Each one shows only while the app handles it or
  * Claude Code lists it (then Claude runs it from the prompt).
  */
-export const bullCommandList = ['compact', 'context', 'model', 'rewind', 'clear', 'export'] as const
+export const bullCommandList = [
+  'btw',
+  'compact',
+  'context',
+  'model',
+  'plan',
+  'diff',
+  'copy',
+  'export',
+  'branch',
+  'rewind',
+  'clear',
+  'resume',
+  'remote-control',
+  'login',
+  'theme'
+] as const
 export type BullCommand = (typeof bullCommandList)[number]
 
 export const commandGroupList = ['bull', 'claude', 'custom'] as const
@@ -33,10 +49,14 @@ const isBullCommand = (name: string): name is BullCommand =>
 const pluginOf = (name: string): string | null =>
   name.includes(':') ? name.slice(0, name.indexOf(':')) : null
 
+/** The user's, a project's or a plugin's own command or skill, not one Claude Code ships. */
+export const isCustomCommand = ({ name, description }: SlashCommandProps): boolean =>
+  pluginOf(name) !== null || CUSTOM_SOURCES.has(SOURCE_SUFFIX.exec(description)?.[1] ?? '')
+
 const menuCommandOf = (command: SlashCommandProps): MenuCommand => {
   const suffix = SOURCE_SUFFIX.exec(command.description)?.[1] ?? null
   const plugin = pluginOf(command.name)
-  const isCustom = plugin !== null || (suffix !== null && CUSTOM_SOURCES.has(suffix))
+  const isCustom = isCustomCommand(command)
   const description =
     isCustom && suffix ? command.description.replace(SOURCE_SUFFIX, '') : command.description
   return {
@@ -50,25 +70,31 @@ const menuCommandOf = (command: SlashCommandProps): MenuCommand => {
 
 /**
  * The whole menu: Bull's own commands (the app handles them or Claude lists them), then what
- * Claude Code ships, then custom commands and skills. `bullDescriptions` are the app's texts.
+ * Claude Code ships, then custom commands and skills. `bullDescriptions` are the app's texts;
+ * `bullHints` name the arguments of commands Claude does not list.
  */
 export const menuCommandsOf = (
   claude: readonly SlashCommandProps[],
   handled: ReadonlySet<string>,
-  bullDescriptions: Record<BullCommand, string>
+  bullDescriptions: Record<BullCommand, string>,
+  bullHints: Partial<Record<BullCommand, string>> = {}
 ): MenuCommand[] => {
   const listed = new Map(claude.map((command) => [command.name, command]))
+  // A command the user wrote keeps its name, `/plan` or `/branch` included.
+  const own = new Set(claude.filter(isCustomCommand).map((command) => command.name))
   const bull = bullCommandList
-    .filter((name) => handled.has(name) || listed.has(name))
+    .filter((name) => !own.has(name) && (handled.has(name) || listed.has(name)))
     .map((name): MenuCommand => ({
       name,
       description: bullDescriptions[name],
-      argumentHint: listed.get(name)?.argument_hint ?? '',
+      argumentHint: bullHints[name] ?? listed.get(name)?.argument_hint ?? '',
       group: 'bull',
       source: null
     }))
   const rest = claude
-    .filter((command) => !isBullCommand(command.name) && !command.name.startsWith(INTERNAL_PREFIX))
+    .filter(
+      ({ name }) => own.has(name) || (!isBullCommand(name) && !name.startsWith(INTERNAL_PREFIX))
+    )
     .map(menuCommandOf)
   return [
     ...bull,

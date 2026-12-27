@@ -41,6 +41,19 @@ const blockMarkdown = (block: Block, labels: ExportLabels): string | null => {
   }
 }
 
+/** The text of Claude's last answer, or the `nth` from the end; `null` when there are fewer. */
+export const answerTextOf = (messages: readonly ChatMessage[], nth = 1): string | null =>
+  messages
+    .filter((message) => message.role === 'assistant')
+    .map((message) =>
+      message.blocks
+        .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+        .join('\n\n')
+        .trim()
+    )
+    .filter(Boolean)
+    .at(-nth) ?? null
+
 /**
  * The conversation as Markdown, like Claude Code's `/export`: who spoke, what they said, tool
  * calls by name. Tool output and reasoning stay out; they are the transcript's, not the talk's.

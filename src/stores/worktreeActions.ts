@@ -143,15 +143,32 @@ export const useWorktreeActionsStore = defineStore('worktreeActions', () => {
     pending.value = pending.value.filter(({ tab }) => !ids.includes(tab.id))
   }
 
+  /** A copy of the chat (`/branch`) works in the same folder; agentd only sees it once it runs. */
+  const isShared = ({ tab }: PendingTidy) =>
+    useChatStore().tabs.some(
+      (open) => open.id !== tab.id && open.machine === tab.machine && open.cwd === tab.cwd
+    )
+
   const runWhere = (isDue: (entry: PendingTidy) => boolean) => {
-    const due = pending.value.filter(isDue)
+    const due = pending.value.filter((entry) => isDue(entry) && !isShared(entry))
     if (!due.length) return
-    pending.value = pending.value.filter((entry) => !isDue(entry))
+    pending.value = pending.value.filter((entry) => !due.includes(entry))
     for (const entry of due) void tidy(entry)
   }
 
-  /** The undo of these tabs is gone. */
-  const run = (ids: string[]) => runWhere(({ tab }) => ids.includes(tab.id))
+  /**
+   * The undo of these tabs is gone. With the last chat in a folder goes what an earlier one there
+   * still owes: agentd removes the worktree only for the tab it was made for.
+   */
+  const run = (ids: string[], now = Date.now()) => {
+    const closed = pending.value.filter(({ tab }) => ids.includes(tab.id))
+    runWhere(
+      ({ tab, dueAt }) =>
+        ids.includes(tab.id) ||
+        (dueAt <= now &&
+          closed.some((entry) => entry.tab.machine === tab.machine && entry.tab.cwd === tab.cwd))
+    )
+  }
 
   /** After a restart or a reconnect: whatever a machine that is back still owes. */
   const runDueOn = (machines: Machine[], now = Date.now()) =>
