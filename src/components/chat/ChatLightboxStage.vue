@@ -65,6 +65,7 @@ defineExpose({ focus })
   <div class="relative min-h-0 flex-1">
     <div
       ref="stage"
+      data-backdrop
       tabindex="-1"
       class="absolute inset-0 flex overflow-auto outline-none"
       :class="[isPhone ? 'px-4' : 'p-1', { 'touch-pan-y': isPhone && !isMarking }]"

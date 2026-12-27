@@ -9,6 +9,7 @@ import ChatLightboxToolbar from '@/components/chat/ChatLightboxToolbar.vue'
 import ChatMarkupComment from '@/components/chat/ChatMarkupComment.vue'
 import ChatMarkupSheet from '@/components/chat/ChatMarkupSheet.vue'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { useBackdropClose } from '@/composables/useBackdropClose'
 import { useLightboxActions } from '@/composables/useLightboxActions'
 import { useProvideMarkup } from '@/composables/useMarkup'
 import { useMarkupTarget } from '@/composables/useMarkupTarget'
@@ -94,12 +95,17 @@ const step = (delta: number) => {
   index.value = stepIndex(index.value, delta, images.length)
 }
 
-// Every way out (Esc, ×, the overlay) comes through here.
+// Every way out (Esc, ×, a click beside the image) comes through here.
 const setOpen = (next: boolean) => {
   if (!next && isApplying.value) return
   if (!next) hintUnapplied(true)
   isOpen.value = next
 }
+
+// Not while marking on the phone: a finger that misses the image would end the drawing.
+const { handlePress, handleClick } = useBackdropClose(() => {
+  if (!isPhone.value || !isMarking.value) setOpen(false)
+})
 
 // The phone's bar has "Markieren" for every image, so it always goes back to viewing.
 const discard = () => {
@@ -198,7 +204,10 @@ watch([isPhone, isOpen, markup.strokes, markup.isDirty], ([phone, open, strokes,
       :show-close-button="false"
       class="inset-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col rounded-none text-stage-foreground ring-0 sm:max-w-none"
       :class="isPhone ? 'gap-0 bg-stage p-0 pt-safe px-safe' : 'gap-3.5 bg-stage/75 px-10 py-6'"
+      data-backdrop
       @open-auto-focus="focusStage"
+      @pointerdown.capture="handlePress"
+      @click="handleClick"
     >
       <template v-if="current">
         <ChatLightboxHeader
@@ -248,7 +257,7 @@ watch([isPhone, isOpen, markup.strokes, markup.isDirty], ([phone, open, strokes,
         </template>
 
         <!-- One dialog: the comment sits under the image and its tools, not in a second panel. -->
-        <div v-else class="flex min-h-0 flex-1 flex-col items-center gap-3.5">
+        <div v-else data-backdrop class="flex min-h-0 flex-1 flex-col items-center gap-3.5">
           <ChatLightboxStage
             ref="stage"
             class="w-full"

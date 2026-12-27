@@ -83,14 +83,14 @@ const ON_STAGE_PHONE = `size-11 ${ON_STAGE}`
     </NchIconButton>
   </header>
 
-  <header v-else class="flex items-center gap-3 text-stage-foreground">
+  <header v-else data-backdrop class="flex items-center gap-3 text-stage-foreground">
     <span
       class="grid size-8 shrink-0 place-items-center rounded-lg bg-stage-foreground/10"
       aria-hidden="true"
     >
       <Image class="size-4" />
     </span>
-    <div class="flex min-w-0 flex-1 items-baseline gap-3">
+    <div data-backdrop class="flex min-w-0 flex-1 items-baseline gap-3">
       <DialogTitle class="truncate text-body font-semibold">{{ name }}</DialogTitle>
       <DialogDescription class="shrink-0 text-meta tabular-nums opacity-70">
         {{ meta }}
