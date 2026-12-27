@@ -66,8 +66,7 @@ const {
   unreachable,
   switcherKind
 } = useSidebarMachine()
-const { rows, groups, now, isRanked, isPending, error, isFetching, refetch, reorder } =
-  useSessionList(machine, query)
+const { rows, groups, now, isPending, error, isFetching, refetch } = useSessionList(machine, query)
 
 const direction = ref<TabDirection>('next')
 const machineSwitch = useMachineSwitch(direction)
@@ -227,7 +226,6 @@ onMounted(() => {
             :is-error="hasListFailed"
             :is-unreachable="isUnreachable"
             :is-fetching="isFetching"
-            :is-ranked="isRanked"
             :machine
             :machine-label="machineLabel"
             :waiting-elsewhere="waitingElsewhere"
@@ -237,7 +235,6 @@ onMounted(() => {
             @new="emit('new')"
             @reset-search="resetSearch"
             @retry="refetch()"
-            @reorder="reorder"
             @show-machine="(key) => (machineKey = key)"
           />
         </Transition>

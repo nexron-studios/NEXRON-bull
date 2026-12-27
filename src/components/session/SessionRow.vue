@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Folder, GripVertical } from '@lucide/vue'
+import { Folder } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import ChatMutedMark from '@/components/chat/ChatMutedMark.vue'
@@ -29,14 +29,12 @@ const {
   isActive,
   now,
   isWide = false,
-  isSortable = false,
   isSeen = false
 } = defineProps<{
   row: SessionRow
   isActive: boolean
   now: number
   isWide?: boolean
-  isSortable?: boolean
   /** Finished and seen, next to rows that still carry a finish number: steps back */
   isSeen?: boolean
 }>()
@@ -82,18 +80,6 @@ const restLabel = computed(() => {
 <template>
   <SessionContextMenu :target>
     <div class="group/row relative">
-      <!-- Mouse only; the order is a preference, nothing a keyboard user needs to reach a session.
-           It lies over the tile's edge, so a plain click opens the chat like the rest of the row. -->
-      <span
-        v-if="isSortable"
-        data-drag-handle
-        class="absolute inset-y-0 left-0 z-10 flex w-4 cursor-grab touch-none items-center text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/row:opacity-100"
-        aria-hidden="true"
-        @click="emit('open')"
-      >
-        <!-- The dots sit in the row's padding, left of the tile. -->
-        <GripVertical class="size-3.5 shrink-0" :class="{ '-translate-x-0.75': !isWide }" />
-      </span>
       <button
         type="button"
         class="motion-press flex w-full touch-manipulation items-center gap-3 rounded-xl py-2 pr-2.5 text-left has-[[data-copy-id]:active]:transform-none pointer-coarse:pr-12"

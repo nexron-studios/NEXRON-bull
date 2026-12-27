@@ -4,7 +4,6 @@ import { useFuse } from '@vueuse/integrations/useFuse'
 import { storeToRefs } from 'pinia'
 import type { Machine } from '@/api/services/agentd.service'
 import { useVisibleRecentSessions } from '@/composables/useAgentdCatalog'
-import { useSessionOrder } from '@/composables/useSessionOrder'
 import { useChatStore } from '@/stores/chat'
 import {
   alwaysShownGroupList,
@@ -12,7 +11,6 @@ import {
   isSameSearchable,
   searchableOf,
   sessionRowsOf,
-  withManualOrder,
   withStableRows,
   type SearchableRow,
   type SessionGroupEntry,
@@ -31,7 +29,7 @@ const FUSE_KEYS = [
   { name: 'account', weight: 1 }
 ]
 
-/** The sidebar's sessions of one machine: searched, grouped by what they need, in the user's order. */
+/** The sidebar's sessions of one machine: searched, grouped by what they need. */
 export const useSessionList = (
   machine: MaybeRefOrGetter<Machine>,
   query: MaybeRefOrGetter<string>
@@ -39,7 +37,6 @@ export const useSessionList = (
   const { tabs } = storeToRefs(useChatStore())
   const recent = useVisibleRecentSessions(machine)
   const now = useNow({ scheduler: (tick) => useIntervalFn(tick, AGE_TICK_MS) })
-  const order = useSessionOrder(machine)
 
   const search = computed(() => toValue(query).trim())
   const isRanked = computed(() => search.value !== '')
@@ -72,26 +69,21 @@ export const useSessionList = (
   })
   const groups = computed<SessionGroupEntry[]>(() => {
     const found = results.value.flatMap((result) => rowByKey.value.get(result.item.key) ?? [])
-    // Search hits keep their ranking and show only groups with a hit; the user's order and the
-    // groups that stay when empty belong to the full list.
+    // Search hits keep their ranking and show only groups with a hit; the groups that stay when
+    // empty belong to the full list.
     if (isRanked.value) return groupRows(found, true)
-    return withManualOrder(groupRows(found, false, alwaysShownGroupList), order.stored.value)
+    return groupRows(found, false, alwaysShownGroupList)
   })
-
-  /** Stores the order of one group after a drag. */
-  const reorder = (keys: string[]) => order.reorder(keys, new Set(rows.value.map((row) => row.key)))
 
   return {
     rows,
     groups,
     now,
-    isRanked,
     // The rows come from the open tabs, but `recent` is the one answer from the machine itself:
     // it decides between skeleton, an empty list and "not reachable".
     isPending: recent.isPending,
     error: recent.error,
     isFetching: recent.isFetching,
-    refetch: recent.refetch,
-    reorder
+    refetch: recent.refetch
   }
 }

@@ -38,7 +38,6 @@ const mountRow = (group: SessionGroup, changes: Partial<ChatTabState>) => {
     props: {
       row: { key: 't1', tab, title, folder: 'app', account, status, group, since: null },
       isActive: false,
-      isSortable: true,
       now: 0
     },
     global: {
@@ -78,9 +77,10 @@ describe('SessionRow', () => {
     expect(textOf('empty', { status: 'starting' })).toContain('wartet auf die erste Anfrage')
   })
 
-  it('should open the chat on a click where the drag handle covers the tile', async () => {
+  it('should open the chat on a click and offer no drag handle', async () => {
     const row = mountRow('running', { status: 'working' })
-    await row.get('[data-drag-handle]').trigger('click')
+    expect(row.find('.cursor-grab').exists()).toBe(false)
+    await row.get('button').trigger('click')
     expect(row.emitted('open')).toHaveLength(1)
   })
 })

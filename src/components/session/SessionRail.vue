@@ -10,13 +10,12 @@ import ChatStatusIcon from '@/components/chat/ChatStatusIcon.vue'
 import NavRailLinks from '@/components/nav/NavRailLinks.vue'
 import { useChatTitle } from '@/composables/useChatTitle'
 import { useChatNavigation } from '@/composables/useChatNavigation'
-import { useSessionOrder } from '@/composables/useSessionOrder'
 import { useSidebarMachine } from '@/composables/useSidebarMachine'
 import { useChatStore } from '@/stores/chat'
 import { openQuestionOf } from '@/utils/answerCallouts'
 import type { ChatTabState } from '@/utils/chatTab'
 import { shownStatusOf } from '@/utils/shownStatus'
-import { groupRows, isEmptyChat, sessionRowsOf, withManualOrder } from '@/utils/sessionList'
+import { groupRows, isEmptyChat, sessionRowsOf } from '@/utils/sessionList'
 
 // The collapsed sidebar: the bull opens it again, then new session, search, the pages, and one
 // status icon per open tab of the machine.
@@ -26,16 +25,12 @@ const { t } = useI18n()
 const { plainOf: plainTitleOf } = useChatTitle()
 const { shownChatId, openChat } = useChatNavigation()
 const { machine, tabsByMachine } = useSidebarMachine()
-const order = useSessionOrder(machine)
 const { finishRanks } = storeToRefs(useChatStore())
 
 // The open tabs in the panel's order; no recent list, search or ticker here. The clock is read
 // when tabs change, it only tells whether a question from today still waits under "needs".
 const items = computed(() =>
-  withManualOrder(
-    groupRows(sessionRowsOf(tabsByMachine.value.get(machine.value) ?? [], [], Date.now())),
-    order.stored.value
-  )
+  groupRows(sessionRowsOf(tabsByMachine.value.get(machine.value) ?? [], [], Date.now()))
     .flatMap((entry) => entry.rows)
     .map((row) => row.tab)
 )

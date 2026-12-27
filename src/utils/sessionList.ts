@@ -11,7 +11,6 @@ import {
 import { liveActivityOf } from '@/utils/liveStream'
 import { askReasonOf } from '@/utils/notifications'
 import { listedTabOf, runningSinceOf } from '@/utils/shownStatus'
-import { applyManualOrder } from '@/utils/order'
 import { shortTarget } from '@/utils/toolKind'
 import { resultsByToolId } from '@/utils/toolPairs'
 import { summarizeToolInput } from '@/utils/toolSummary'
@@ -26,26 +25,6 @@ export type AlwaysShownGroup = (typeof alwaysShownGroupList)[number]
 
 export const isAlwaysShownGroup = (group: SessionGroup): group is AlwaysShownGroup =>
   alwaysShownGroupList.some((shown) => shown === group)
-
-/**
- * Whether the user may drag the rows of a group into their own order. Finished rows stay in the
- * order they finished, newest first (20.11.2026); an order of history would only go stale.
- */
-export const isSortableGroup = (group: SessionGroup): boolean => {
-  switch (group) {
-    case 'needs':
-    case 'running':
-      return true
-    case 'empty':
-    case 'waiting':
-    case 'done':
-      return false
-    default: {
-      const unhandled: never = group
-      throw new Error(`Unhandled session group: ${unhandled}`)
-    }
-  }
-}
 
 /** One group of the list with its rows in display order. */
 export interface SessionGroupEntry {
@@ -261,15 +240,6 @@ export const groupRows = (
       return { group, rows: isRanked ? members : members.sort(compareRows(group)) }
     })
     .filter((entry) => entry.rows.length > 0 || shownWhenEmpty.includes(entry.group))
-
-/** The user's drag order inside the groups that keep one; the others stay as they are. */
-export const withManualOrder = (
-  entries: SessionGroupEntry[],
-  order: string[]
-): SessionGroupEntry[] =>
-  entries.map((entry) =>
-    isSortableGroup(entry.group) ? { ...entry, rows: applyManualOrder(entry.rows, order) } : entry
-  )
 
 /** What a machine's tabs are up to, most pressing first. */
 export const machineActivityList = ['needs', 'running', 'done'] as const
