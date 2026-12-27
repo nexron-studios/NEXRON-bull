@@ -8,8 +8,7 @@ import {
   machineStateOf,
   rowActivityOf,
   searchableOf,
-  sessionRowsOf,
-  withManualOrder
+  sessionRowsOf
 } from '../sessionList'
 import type { ChatMessage, SessionSummaryProps } from '@/types/agentd.type'
 
@@ -154,29 +153,6 @@ describe('groupRows with groups shown when empty', () => {
       ['running', 0],
       ['done', 1]
     ])
-  })
-})
-
-describe('withManualOrder', () => {
-  const tabs = [
-    tab('long', { status: 'working', turn: { startedAt: NOON - 30 * MINUTE, afterUuid: null } }),
-    tab('short', { status: 'working', turn: { startedAt: NOON - MINUTE, afterUuid: null } }),
-    tab('old', { status: 'idle', finishedAt: NOON - 60 * MINUTE }),
-    tab('new', { status: 'idle', finishedAt: NOON - MINUTE })
-  ]
-  const ordered = withManualOrder(groupRows(sessionRowsOf(tabs, [], NOON)), [
-    'short',
-    'long',
-    'old',
-    'new'
-  ])
-
-  it('should follow the dragged order in the running group', () => {
-    expect(ordered[0].rows.map((row) => row.key)).toEqual(['short', 'long'])
-  })
-
-  it('should keep finished rows newest first whatever order was stored', () => {
-    expect(ordered[1].rows.map((row) => row.key)).toEqual(['new', 'old'])
   })
 })
 

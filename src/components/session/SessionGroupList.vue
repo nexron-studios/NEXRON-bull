@@ -13,7 +13,6 @@ import {
   Unplug
 } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
-import { VueDraggable } from 'vue-draggable-plus'
 import { useI18n } from 'vue-i18n'
 import NchClawdEmpty from '@/components/common/NchClawdEmpty.vue'
 import NchEmpty from '@/components/common/NchEmpty.vue'
@@ -26,7 +25,6 @@ import SessionListSkeleton from '@/components/session/SessionListSkeleton.vue'
 import SessionRow from '@/components/session/SessionRow.vue'
 import SessionWaitingElsewhere from '@/components/session/SessionWaitingElsewhere.vue'
 import type { Machine } from '@/api/services/agentd.service'
-import { useDragOptions } from '@/composables/useDragOptions'
 import { useRenderBatches } from '@/composables/useRenderBatches'
 import { useScrollEdges } from '@/composables/useScrollEdges'
 import { useStaggerEntrance } from '@/composables/useStaggerEntrance'
@@ -41,7 +39,6 @@ import { targetOfTab } from '@/utils/sessionActions'
 import type { MachineTab } from '@/utils/machineTabs'
 import {
   isAlwaysShownGroup,
-  isSortableGroup,
   type AlwaysShownGroup,
   type SessionGroup,
   type SessionGroupEntry,
@@ -58,7 +55,6 @@ const {
   isError,
   isUnreachable = false,
   isFetching = false,
-  isRanked,
   machine,
   machineLabel,
   waitingElsewhere = [],
@@ -77,8 +73,6 @@ const {
   /** ... because the machine does not answer at all */
   isUnreachable?: boolean
   isFetching?: boolean
-  /** Search hits in ranked order: no dragging */
-  isRanked: boolean
   machine: Machine
   machineLabel: string
   /** Other machines where Claude waits for the user */
@@ -92,7 +86,6 @@ const emit = defineEmits<{
   resetSearch: []
   retry: []
   new: []
-  reorder: [keys: string[]]
   showMachine: [key: string]
 }>()
 
@@ -101,7 +94,6 @@ const { labelOf } = useShortcutLabels()
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const groupList = useTemplateRef<HTMLElement>('groupList')
 const { isEntering, enter } = useStaggerEntrance(scroller)
-const dragOptions = useDragOptions('y')
 const isPhone = useIsPhone()
 const actions = useSessionActionsStore()
 const { finishRanks } = storeToRefs(useChatStore())
@@ -174,19 +166,6 @@ const isSeenRow = (group: SessionGroup, row: SessionRowItem) =>
   group === 'done' &&
   !!unseenCounts.value.get(group) &&
   !(finishRanks.value.has(row.tab.id) || row.tab.id === activeId)
-
-const canDrag = (group: SessionGroup) => !isRanked && isSortableGroup(group)
-
-// Only the rendered rows take part in a drag. The rest of the group stays behind them: left out,
-// rows never arranged would come first and push the dragged ones out of view.
-const reorder = (
-  entry: { rows: SessionRowItem[]; allRows: SessionRowItem[] },
-  rows: SessionRowItem[]
-) =>
-  emit(
-    'reorder',
-    [...rows, ...entry.allRows.slice(entry.rows.length)].map((row) => row.key)
-  )
 
 // A list scrolled down would leave the new state rising above the view. The scroller goes back to
 // the top while the old list keeps its place on screen for its fade.
@@ -362,43 +341,31 @@ watch(
                 @show="emit('showMachine', $event)"
               />
             </NchSectionEmpty>
-            <!-- The group follows the status; inside "needs" and "running" the user's drag order
-             holds. Finished groups stay in the order they finished. -->
-            <VueDraggable
+            <!-- A row that moves into this group fades in; leaving is instant, the user is already looking elsewhere. -->
+            <TransitionGroup
               v-else
-              :model-value="entry.rows"
-              target=".sort-target"
-              handle="[data-drag-handle]"
-              :disabled="!canDrag(entry.group)"
-              v-bind="dragOptions"
-              @update:model-value="(rows: SessionRowItem[]) => reorder(entry, rows)"
+              tag="ul"
+              class="flex flex-col gap-0.5 select-none"
+              enter-active-class="transition-opacity duration-150 ease-out-soft"
+              enter-from-class="opacity-0"
             >
-              <!-- A row that moves into this group fades in; leaving is instant, the user is already looking elsewhere. -->
-              <TransitionGroup
-                tag="ul"
-                class="sort-target flex flex-col gap-0.5 select-none"
-                enter-active-class="transition-opacity duration-150 ease-out-soft"
-                enter-from-class="opacity-0"
+              <li
+                v-for="(row, index) in entry.rows"
+                :key="row.key"
+                :data-switch-part="`row-${row.key}`"
+                :class="{ 'motion-stagger': isEntering }"
+                :style="isEntering ? { '--stagger-index': entry.start + index } : undefined"
               >
-                <li
-                  v-for="(row, index) in entry.rows"
-                  :key="row.key"
-                  :data-switch-part="`row-${row.key}`"
-                  :class="{ 'motion-stagger': isEntering }"
-                  :style="isEntering ? { '--stagger-index': entry.start + index } : undefined"
-                >
-                  <SessionRow
-                    :row
-                    :now
-                    :is-wide
-                    :is-sortable="canDrag(entry.group)"
-                    :is-seen="isSeenRow(entry.group, row)"
-                    :is-active="row.tab.id === activeId"
-                    @open="emit('open', row)"
-                  />
-                </li>
-              </TransitionGroup>
-            </VueDraggable>
+                <SessionRow
+                  :row
+                  :now
+                  :is-wide
+                  :is-seen="isSeenRow(entry.group, row)"
+                  :is-active="row.tab.id === activeId"
+                  @open="emit('open', row)"
+                />
+              </li>
+            </TransitionGroup>
           </section>
           <p
             v-if="isAllShown"
