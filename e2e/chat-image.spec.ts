@@ -69,8 +69,14 @@ test('a picture in the chat opens to look at, the drawing tools come with a clic
   await expect(preview.locator('canvas')).toBeVisible()
   if (isMobile) return
 
-  // Kept marks bring the tools along; without them it opens to look at again.
+  // Kept marks bring the tools along, for their own picture only.
   await preview.locator('canvas').click()
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await page.locator('[data-label="render_tray.png"]').scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'View render_tray.png' }).click()
+  await expect(preview.locator('img')).toBeVisible()
+  await expect(preview.locator('canvas')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(preview).toHaveCount(0)
   await page.getByRole('button', { name: 'View Side view' }).click()

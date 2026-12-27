@@ -159,25 +159,30 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   if (!event.repeat) setOpen(false)
 })
 
-// A marked copy marked again numbers on after what is painted into it already, and its notes
-// from earlier rounds come along to change.
-watch(current, (image) => markup.load(image, index.value), { immediate: true })
-
 watch(index, () => {
   natural.value = null
   zoom.value = 1
 })
 
-watch(isOpen, (open) => {
-  if (open) {
-    dismissHint()
-    mode.value = startModeOf(initialMode, !!target)
-    return
-  }
-  // The mode stays until the next opening, or the tools would go while the preview fades out.
-  markup.endNote()
-  zoom.value = 1
-})
+// A marked copy marked again numbers on after what is painted into it already, and its notes
+// from earlier rounds come along to change. One watcher for both, as the image has to be loaded
+// before the mode is picked: else the marks of the one shown before would bring the tools.
+watch(
+  [current, isOpen],
+  ([image, open], [shown, wasOpen]) => {
+    if (image !== shown) markup.load(image, index.value)
+    if (open === wasOpen) return
+    if (open) {
+      dismissHint()
+      mode.value = startModeOf(initialMode, !!target)
+      return
+    }
+    // The mode stays until the next opening, or the tools would go while the preview fades out.
+    markup.endNote()
+    zoom.value = 1
+  },
+  { immediate: true }
+)
 
 // Strokes show only while marking, so it switches for the ones that are there already: kept from
 // before the preview was closed, or on the image paged to. On the desktop a kept comment counts
