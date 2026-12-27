@@ -35,19 +35,43 @@ pub fn branch_session(profile: &Path, session_id: &str) -> io::Result<String> {
     // Claude may be in the middle of writing the last line.
     let complete = text.rfind('\n').map_or("", |end| &text[..=end]);
     let branch = uuid::Uuid::new_v4().to_string();
-    // Quotes inside a message are escaped, so only the lines' own field matches.
-    let mut own = complete.replace(&format!(r#""sessionId":"{session_id}""#), &format!(r#""sessionId":"{branch}""#));
-    // Large outputs are named by their path; the original's go when it is deleted. JSON escapes `\`.
-    for separator in ["/", r"\\"] {
-        let folder = |id: &str| format!("{separator}{id}{separator}tool-results{separator}");
-        own = own.replace(&folder(session_id), &folder(&branch));
-    }
-    copy_dir_if_present(&project.join(session_id), &project.join(&branch))?;
+    let own = renamed(complete, session_id, &branch);
+    let folder = project.join(&branch);
+    copy_dir_if_present(&project.join(session_id), &folder)?;
+    rename_in_transcripts(&folder, session_id, &branch)?;
     let history = profile.join("file-history");
     copy_dir_if_present(&history.join(session_id), &history.join(&branch))?;
     // Last: a copy that failed halfway is no session in the lists.
     fs::write(project.join(format!("{branch}.jsonl")), own)?;
     Ok(branch)
+}
+
+/// Transcript lines of the session `from`, as `to` would have written them.
+fn renamed(lines: &str, from: &str, to: &str) -> String {
+    // Quotes inside a message are escaped, so only the lines' own field matches.
+    let mut own = lines.replace(&format!(r#""sessionId":"{from}""#), &format!(r#""sessionId":"{to}""#));
+    // Large outputs are named by their path; the original's go when it is deleted. JSON escapes `\`.
+    for separator in ["/", r"\\"] {
+        let folder = |id: &str| format!("{separator}{id}{separator}tool-results{separator}");
+        own = own.replace(&folder(from), &folder(to));
+    }
+    own
+}
+
+/// `renamed` for the subagents' transcripts, wherever they lie under the session's folder.
+fn rename_in_transcripts(dir: &Path, from: &str, to: &str) -> io::Result<()> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            rename_in_transcripts(&path, from, to)?;
+        } else if path.extension().is_some_and(|extension| extension == "jsonl") {
+            fs::write(&path, renamed(&fs::read_to_string(&path)?, from, to))?;
+        }
+    }
+    Ok(())
 }
 
 fn project_of(profile: &Path, session_id: &str) -> io::Result<PathBuf> {
@@ -126,7 +150,8 @@ mod tests {
         let profile = temp("branch");
         let project = profile.join("projects").join("C--work");
         fs::create_dir_all(project.join("s1").join("subagents")).unwrap();
-        fs::write(project.join("s1").join("subagents").join("a.jsonl"), "sub").unwrap();
+        let sub = |id: &str| format!(r#"{{"sessionId":"{id}","saved":"/p/{id}/tool-results/y.txt"}}"#);
+        fs::write(project.join("s1").join("subagents").join("a.jsonl"), sub("s1")).unwrap();
         fs::create_dir_all(profile.join("file-history").join("s1")).unwrap();
         fs::write(profile.join("file-history").join("s1").join("v1"), "old").unwrap();
         let quoted = r#"{"sessionId":"s1","text":"say \"sessionId\":\"s1\"","saved":["C:\\p\\s1\\tool-results\\x.txt","/p/s1/tool-results/x.txt"]}"#;
@@ -140,7 +165,7 @@ mod tests {
         let expected = format!(r#"{{"sessionId":"{branch}","text":"say \"sessionId\":\"s1\"","saved":{saved}}}"#) + "\n";
         assert_eq!(fs::read_to_string(project.join(format!("{branch}.jsonl"))).unwrap(), expected);
         assert_eq!(fs::read_to_string(project.join("s1.jsonl")).unwrap(), source, "the original stays");
-        assert_eq!(fs::read_to_string(project.join(&branch).join("subagents").join("a.jsonl")).unwrap(), "sub");
+        assert_eq!(fs::read_to_string(project.join(&branch).join("subagents").join("a.jsonl")).unwrap(), sub(&branch));
         assert_eq!(fs::read_to_string(profile.join("file-history").join(&branch).join("v1")).unwrap(), "old");
     }
 

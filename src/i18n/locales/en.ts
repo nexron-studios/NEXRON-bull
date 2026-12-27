@@ -548,6 +548,7 @@ export default {
     agentd_outdated: 'The agentd on {machine} is older than Bull and cannot do this yet.',
     shell_remove: 'Remove command {command}',
     export_empty: 'Nothing to copy yet.',
+    copy_ready: 'The answer has loaded.',
     copy_missing: 'This chat does not have that many answers yet.',
     branch_title: '{title} (copy)',
     branch_done: 'You are in the copy. The original chat stays as it was.',

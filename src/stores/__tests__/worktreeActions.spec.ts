@@ -118,15 +118,26 @@ describe('useWorktreeActionsStore', () => {
     )
   })
 
-  it('should keep the worktree while a copy of the chat still works in it', () => {
-    const closed = { ...worktreeTab(), hasOwnWorktree: true }
-    useChatStore().tabs = [{ ...worktreeTab(), id: 't2', sessionId: 's2' }]
+  it('should tidy the worktree once the last copy of the chat in it is closed', () => {
+    ask.mockResolvedValue({ type: 'worktree_tidied', id: 1, outcome: { kind: 'not_own' } })
+    const original = { ...worktreeTab(), hasOwnWorktree: true }
+    const copy = { ...worktreeTab(), id: 't2', sessionId: 's2' }
+    const chat = useChatStore()
+    chat.tabs = [copy]
     const store = useWorktreeActionsStore()
 
-    store.schedule([{ tab: closed, title: 'Wochenansicht', dueAt: 0 }])
+    store.schedule([{ tab: original, title: 'Wochenansicht', dueAt: 0 }])
     store.run(['t1'])
-
     expect(ask).not.toHaveBeenCalled()
+
+    chat.tabs = []
+    store.schedule([{ tab: copy, title: 'Kopie', dueAt: 0 }])
+    store.run(['t2'])
+
+    expect(ask).toHaveBeenCalledWith(
+      { op: 'tidy_worktree', tab: 't1', cwd: WORKTREE, is_own_folder: true },
+      null
+    )
     expect(store.pending).toEqual([])
   })
 

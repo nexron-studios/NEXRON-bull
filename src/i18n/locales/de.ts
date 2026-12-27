@@ -553,6 +553,7 @@ export default {
     agentd_outdated: 'Der agentd auf {machine} ist älter als Bull und kann das noch nicht.',
     shell_remove: 'Befehl {command} entfernen',
     export_empty: 'Noch nichts zum Kopieren.',
+    copy_ready: 'Die Antwort ist geladen.',
     copy_missing: 'So viele Antworten gibt es in diesem Chat noch nicht.',
     branch_title: '{title} (Kopie)',
     branch_done: 'Du bist in der Kopie. Der ursprüngliche Chat bleibt, wie er war.',

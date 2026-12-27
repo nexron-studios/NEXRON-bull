@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useBranchChat } from '@/composables/useBranchChat'
 import { copyText } from '@/lib/clipboard'
+import { isDesktopApp } from '@/lib/platform'
 import { useChatStore } from '@/stores/chat'
 import { useChatSettingsStore } from '@/stores/chatSettings'
 import { useContextUsageStore } from '@/stores/contextUsage'
@@ -70,12 +71,19 @@ export const useBullSlashCommands = () => {
     const nth = Math.max(1, Number.parseInt(args, 10) || 1)
     const messagesNow = () => tabOf(tabId)?.messages ?? []
     let text = answerTextOf(messagesNow(), nth)
+    const isFromHistory = !text
     // The answer may stand in the older part of the chat, which is not loaded yet.
     while (!text && tabOf(tabId)?.hasMore) {
       const before = messagesNow().length
       await chat.loadHistory(tabId)
       if (messagesNow().length === before) return
       text = answerTextOf(messagesNow(), nth)
+    }
+    if (text && isFromHistory && !isDesktopApp()) {
+      // Safari copies only within a tap, and that one is over once the history has loaded.
+      const found = text
+      const action = { label: t('chat.copy'), onClick: () => void copyText(found) }
+      return void toast(t('prompt_input.copy_ready'), { action })
     }
     if (text) return void copyText(text)
     toast(t(nth > 1 ? 'prompt_input.copy_missing' : 'prompt_input.export_empty'))
