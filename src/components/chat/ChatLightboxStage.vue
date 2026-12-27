@@ -18,7 +18,8 @@ import { fitSize, naturalSizeOf, type Size } from '@/utils/markup'
 // marking. Desktop pages with arrows on the image, while marking too; phones by swiping it, which
 // drawing with a finger would trigger, so not while marking.
 // Right click opens Bull's own menu: the webview's would copy the drawing layer, which is
-// transparent and pastes as a blank picture. The phone keeps its own long press.
+// transparent and pastes as a blank picture. The phone keeps its own long press, which the
+// menu's trigger turns off even when disabled, hence the touch callout on the image.
 const { image, natural, zoom, isMarking, canPage, isPhone } = defineProps<{
   image: LightboxImage
   natural: Size | null
@@ -72,7 +73,11 @@ defineExpose({ focus })
         <ContextMenuTrigger as-child :disabled="isPhone">
           <div
             class="relative m-auto shrink-0 overflow-hidden"
-            :class="isPhone ? 'rounded-xl' : 'rounded-lg border border-border shadow-2xl'"
+            :class="[
+              isPhone ? 'rounded-xl' : 'rounded-lg border border-border shadow-2xl',
+              // The click that closes the menu must not draw.
+              { '[&>canvas]:pointer-events-none': isMenuOpen }
+            ]"
             :style="shown ? { width: `${shown.width}px`, height: `${shown.height}px` } : undefined"
           >
             <img
@@ -81,6 +86,7 @@ defineExpose({ focus })
               :alt="image.name"
               draggable="false"
               class="block size-full object-contain select-none"
+              :class="{ '[-webkit-touch-callout:default]': isPhone }"
               @load="emit('load', naturalSizeOf($event))"
             />
             <ChatMarkupCanvas v-if="isMarking && natural" :key="image.src" :natural />

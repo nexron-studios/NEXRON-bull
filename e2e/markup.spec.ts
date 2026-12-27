@@ -133,7 +133,24 @@ test('right click on the image copies the picture and draws nothing', async ({
   await page.keyboard.press('Escape')
   await expect(copy).toHaveCount(0)
   await expect(canvas).toBeVisible()
+
+  // The click that closes the menu does not draw either.
+  await canvas.click({ button: 'right' })
+  await expect(copy).toBeVisible()
+  // The menu listens for clicks outside only from the task after it appears.
+  await page.waitForTimeout(150)
+  await canvas.click({ position: { x: 20, y: 20 }, force: true })
+  await expect(copy).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  // A note keeps the menu of a text field, with paste.
+  await page.getByRole('button', { name: 'Pin' }).click()
+  await canvas.click({ position: { x: 100, y: 100 } })
+  const note = page.getByRole('textbox', { name: 'Note on this spot', exact: true })
+  await note.click({ button: 'right' })
+  await expect(note).toBeFocused()
+  await expect(copy).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   await canvas.click({ button: 'right' })
   await copy.click()
