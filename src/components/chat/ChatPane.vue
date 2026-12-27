@@ -30,6 +30,7 @@ import ChatRetryCard from '@/components/chat/ChatRetryCard.vue'
 import ChatSearch from '@/components/chat/ChatSearch.vue'
 import ChatSessionBar from '@/components/chat/ChatSessionBar.vue'
 import ChatShellRuns from '@/components/chat/ChatShellRuns.vue'
+import ChatSideQuestion from '@/components/chat/ChatSideQuestion.vue'
 import ChatStreamItem from '@/components/chat/ChatStreamItem.vue'
 import ChatThinkingBar from '@/components/chat/ChatThinkingBar.vue'
 import ReviewDialog from '@/components/review/ReviewDialog.vue'
@@ -419,6 +420,7 @@ const handlePreviewClick = (event: MouseEvent) => {
           @stay="chat.dismissLimit(tab.id)"
           @move="chat.moveAfterTurn(tab.id, warning.candidate.profile)"
         />
+        <ChatSideQuestion :tab-id="tab.id" @close="composer?.focus()" />
         <ChatAutoCompactHint :tab-id="tab.id" />
         <ChatThinkingBar
           v-if="isWorking || isWaiting"

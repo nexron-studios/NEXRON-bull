@@ -18,17 +18,40 @@ pub fn is_same_folder(a: &Path, b: &Path) -> bool {
 /// project folder name (`projects/<cwd-slug>/`), so `claude --resume` finds it there.
 pub fn copy_session(from: &Path, to: &Path, session_id: &str) -> io::Result<()> {
     let transcript_name = format!("{session_id}.jsonl");
-    let project = fs::read_dir(from.join("projects"))?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .find(|dir| dir.join(&transcript_name).is_file())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("transcript of {session_id}")))?;
+    let project = project_of(from, session_id)?;
     let slug = project.file_name().ok_or_else(|| io::Error::other("project folder without name"))?;
     let target_project = to.join("projects").join(slug);
     fs::create_dir_all(&target_project)?;
     copy_keeping_time(&project.join(&transcript_name), &target_project.join(&transcript_name))?;
     copy_dir_if_present(&project.join(session_id), &target_project.join(session_id))?;
     copy_dir_if_present(&from.join("file-history").join(session_id), &to.join("file-history").join(session_id))
+}
+
+/// Copies a session under a new id beside the original, whose Claude may still run. The copy has
+/// the subagents, tool results and `/rewind` checkpoints of its own; returns its id.
+pub fn branch_session(profile: &Path, session_id: &str) -> io::Result<String> {
+    let project = project_of(profile, session_id)?;
+    let text = fs::read_to_string(project.join(format!("{session_id}.jsonl")))?;
+    // Claude may be in the middle of writing the last line.
+    let complete = text.rfind('\n').map_or("", |end| &text[..=end]);
+    let branch = uuid::Uuid::new_v4().to_string();
+    // Quotes inside a message are escaped, so only the lines' own field matches.
+    let own = complete.replace(&format!(r#""sessionId":"{session_id}""#), &format!(r#""sessionId":"{branch}""#));
+    copy_dir_if_present(&project.join(session_id), &project.join(&branch))?;
+    let history = profile.join("file-history");
+    copy_dir_if_present(&history.join(session_id), &history.join(&branch))?;
+    // Last: a copy that failed halfway is no session in the lists.
+    fs::write(project.join(format!("{branch}.jsonl")), own)?;
+    Ok(branch)
+}
+
+fn project_of(profile: &Path, session_id: &str) -> io::Result<PathBuf> {
+    let transcript_name = format!("{session_id}.jsonl");
+    fs::read_dir(profile.join("projects"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|dir| dir.join(&transcript_name).is_file())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("transcript of {session_id}")))
 }
 
 /// The app takes a transcript's last change as the time its chat finished, so the copy keeps it.
@@ -91,6 +114,28 @@ mod tests {
         assert_eq!(fs::read_to_string(target.join("s1").join("subagents").join("a.jsonl")).unwrap(), "sub");
         assert_eq!(fs::read_to_string(to.join("file-history").join("s1").join("v1")).unwrap(), "old");
         assert!(project.join("s1.jsonl").is_file(), "the source copy stays");
+    }
+
+    #[test]
+    fn branches_a_session_under_its_own_id() {
+        let profile = temp("branch");
+        let project = profile.join("projects").join("C--work");
+        fs::create_dir_all(project.join("s1").join("subagents")).unwrap();
+        fs::write(project.join("s1").join("subagents").join("a.jsonl"), "sub").unwrap();
+        fs::create_dir_all(profile.join("file-history").join("s1")).unwrap();
+        fs::write(profile.join("file-history").join("s1").join("v1"), "old").unwrap();
+        let quoted = r#"{"sessionId":"s1","text":"say \"sessionId\":\"s1\""}"#;
+        let source = format!("{quoted}\n{{\"sessionId\":\"s1\",\"te");
+        fs::write(project.join("s1.jsonl"), &source).unwrap();
+
+        let branch = branch_session(&profile, "s1").unwrap();
+
+        // The line still being written stays out, and what a message quotes stays as it was.
+        let expected = format!(r#"{{"sessionId":"{branch}","text":"say \"sessionId\":\"s1\""}}"#) + "\n";
+        assert_eq!(fs::read_to_string(project.join(format!("{branch}.jsonl"))).unwrap(), expected);
+        assert_eq!(fs::read_to_string(project.join("s1.jsonl")).unwrap(), source, "the original stays");
+        assert_eq!(fs::read_to_string(project.join(&branch).join("subagents").join("a.jsonl")).unwrap(), "sub");
+        assert_eq!(fs::read_to_string(profile.join("file-history").join(&branch).join("v1")).unwrap(), "old");
     }
 
     #[test]

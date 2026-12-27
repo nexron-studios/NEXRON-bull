@@ -4,7 +4,23 @@ import type { SlashCommandProps } from '@/types/agentd.type'
  * Commands Bull lists first, in this order. Each one shows only while the app handles it or
  * Claude Code lists it (then Claude runs it from the prompt).
  */
-export const bullCommandList = ['compact', 'context', 'model', 'rewind', 'clear', 'export'] as const
+export const bullCommandList = [
+  'btw',
+  'compact',
+  'context',
+  'model',
+  'plan',
+  'diff',
+  'copy',
+  'export',
+  'branch',
+  'rewind',
+  'clear',
+  'resume',
+  'remote-control',
+  'login',
+  'theme'
+] as const
 export type BullCommand = (typeof bullCommandList)[number]
 
 export const commandGroupList = ['bull', 'claude', 'custom'] as const
@@ -50,12 +66,14 @@ const menuCommandOf = (command: SlashCommandProps): MenuCommand => {
 
 /**
  * The whole menu: Bull's own commands (the app handles them or Claude lists them), then what
- * Claude Code ships, then custom commands and skills. `bullDescriptions` are the app's texts.
+ * Claude Code ships, then custom commands and skills. `bullDescriptions` are the app's texts;
+ * `bullHints` name the arguments of commands Claude does not list.
  */
 export const menuCommandsOf = (
   claude: readonly SlashCommandProps[],
   handled: ReadonlySet<string>,
-  bullDescriptions: Record<BullCommand, string>
+  bullDescriptions: Record<BullCommand, string>,
+  bullHints: Partial<Record<BullCommand, string>> = {}
 ): MenuCommand[] => {
   const listed = new Map(claude.map((command) => [command.name, command]))
   const bull = bullCommandList
@@ -63,7 +81,7 @@ export const menuCommandsOf = (
     .map((name): MenuCommand => ({
       name,
       description: bullDescriptions[name],
-      argumentHint: listed.get(name)?.argument_hint ?? '',
+      argumentHint: bullHints[name] ?? listed.get(name)?.argument_hint ?? '',
       group: 'bull',
       source: null
     }))

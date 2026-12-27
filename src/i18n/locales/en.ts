@@ -503,7 +503,22 @@ export default {
       model: 'Model and effort for this chat',
       rewind: 'Rewind the conversation or the code',
       clear: 'Start over, the tab stays open',
-      export: 'Copy the conversation as Markdown'
+      export: 'Copy the conversation as Markdown',
+      btw: 'Ask a side question without interrupting Claude',
+      plan: 'Switch to plan mode, optionally with a task',
+      diff: 'Look at the files this chat changed',
+      copy: 'Copy the last answer, or an earlier one by number',
+      branch: 'Copy the chat and go on in the copy',
+      resume: 'Show earlier sessions',
+      'remote-control': 'Share this chat with the Claude app on your phone, or stop sharing',
+      login: 'Show accounts and sign in',
+      theme: 'Choose the light or dark theme'
+    },
+    bull_hints: {
+      btw: '[question]',
+      plan: '[task]',
+      copy: '[number]',
+      branch: '[name]'
     },
     commands_hint: '{up}{down} choose · {tab} complete · {enter} run · {esc} close',
     commands_waiting: 'Claude Code’s commands arrive once the session runs.',
@@ -533,6 +548,11 @@ export default {
     agentd_outdated: 'The agentd on {machine} is older than Bull and cannot do this yet.',
     shell_remove: 'Remove command {command}',
     export_empty: 'Nothing to copy yet.',
+    copy_missing: 'This chat does not have that many answers yet.',
+    branch_title: '{title} (copy)',
+    branch_done: 'You are in the copy. The original chat stays as it was.',
+    branch_busy: 'You can copy the chat once Claude is done.',
+    branch_empty: 'There is nothing in this chat to copy yet.',
     export_user: 'You',
     export_claude: 'Claude',
     export_image: 'Image'
@@ -1668,6 +1688,20 @@ export default {
     comment_remove: 'Remove comment on {reference}',
     comment_count: 'No comments | 1 comment | {n} comments',
     insert: 'Into message box'
+  },
+  side_question: {
+    title: 'Side question',
+    hint: 'Claude knows the chat and answers on the side, without tools. None of it enters the conversation.',
+    field_label: 'Side question for Claude',
+    placeholder: 'Ask something on the side …',
+    placeholder_more: 'Ask a follow-up …',
+    ask: 'Ask',
+    close: 'Close side question',
+    copy: 'Copy answer',
+    answering: 'Claude is answering …',
+    failed: 'No answer: {reason}',
+    no_answer: 'Claude had nothing to say to this.',
+    retry: 'Ask again'
   },
   context: {
     title: 'Context',

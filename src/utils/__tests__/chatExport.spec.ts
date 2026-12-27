@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '@/types/agentd.type'
-import { chatMarkdownOf } from '../chatExport'
+import { answerTextOf, chatMarkdownOf } from '../chatExport'
 
 const LABELS = { user: 'Du', claude: 'Claude', image: 'Bild' }
 const FENCE = '```'
+
+describe('answerTextOf', () => {
+  const said = (uuid: string, text: string): ChatMessage => ({
+    uuid,
+    role: 'assistant',
+    at: null,
+    blocks: text
+      ? [{ type: 'text', text }]
+      : [{ type: 'tool_use', id: uuid, name: 'Bash', input: {} }]
+  })
+  const messages = [said('a1', 'First'), said('a2', 'Second'), said('a3', '')]
+
+  it('should skip messages without text and count from the end', () => {
+    expect(answerTextOf(messages)).toBe('Second')
+    expect(answerTextOf(messages, 2)).toBe('First')
+    expect(answerTextOf(messages, 3)).toBeNull()
+  })
+})
 
 describe('chatMarkdownOf', () => {
   it('should write who said what and leave tool output and reasoning out', () => {

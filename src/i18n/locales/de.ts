@@ -508,7 +508,22 @@ export default {
       model: 'Modell und Denktiefe für diesen Chat',
       rewind: 'Gespräch oder Code zurückspulen',
       clear: 'Neu anfangen, der Tab bleibt offen',
-      export: 'Gespräch als Markdown kopieren'
+      export: 'Gespräch als Markdown kopieren',
+      btw: 'Zwischenfrage stellen, ohne Claude zu unterbrechen',
+      plan: 'In den Planmodus wechseln, optional gleich mit Auftrag',
+      diff: 'Geänderte Dateien dieses Chats ansehen',
+      copy: 'Letzte Antwort kopieren, mit Zahl eine frühere',
+      branch: 'Chat kopieren und in der Kopie weitermachen',
+      resume: 'Frühere Sessions zeigen',
+      'remote-control': 'Chat für die Claude-App am Handy freigeben oder sperren',
+      login: 'Konten anzeigen und anmelden',
+      theme: 'Helles oder dunkles Design wählen'
+    },
+    bull_hints: {
+      btw: '[Frage]',
+      plan: '[Auftrag]',
+      copy: '[Nummer]',
+      branch: '[Name]'
     },
     commands_hint: '{up}{down} wählen · {tab} ergänzen · {enter} ausführen · {esc} schließen',
     commands_waiting: 'Die Befehle von Claude Code kommen, sobald die Session läuft.',
@@ -538,6 +553,11 @@ export default {
     agentd_outdated: 'Der agentd auf {machine} ist älter als Bull und kann das noch nicht.',
     shell_remove: 'Befehl {command} entfernen',
     export_empty: 'Noch nichts zum Kopieren.',
+    copy_missing: 'So viele Antworten gibt es in diesem Chat noch nicht.',
+    branch_title: '{title} (Kopie)',
+    branch_done: 'Du bist in der Kopie. Der ursprüngliche Chat bleibt, wie er war.',
+    branch_busy: 'Kopieren geht, sobald Claude fertig ist.',
+    branch_empty: 'In diesem Chat steht noch nichts, was sich kopieren ließe.',
     export_user: 'Du',
     export_claude: 'Claude',
     export_image: 'Bild'
@@ -1707,6 +1727,20 @@ export default {
     comment_remove: 'Kommentar zu {reference} entfernen',
     comment_count: 'Keine Kommentare | 1 Kommentar | {n} Kommentare',
     insert: 'Ins Eingabefeld'
+  },
+  side_question: {
+    title: 'Zwischenfrage',
+    hint: 'Claude kennt den Chat und antwortet nebenbei, ohne Werkzeuge. Nichts davon landet im Gespräch.',
+    field_label: 'Zwischenfrage an Claude',
+    placeholder: 'Etwas nebenbei fragen …',
+    placeholder_more: 'Nachfragen …',
+    ask: 'Fragen',
+    close: 'Zwischenfrage schließen',
+    copy: 'Antwort kopieren',
+    answering: 'Claude antwortet …',
+    failed: 'Keine Antwort: {reason}',
+    no_answer: 'Claude hat dazu nichts geschrieben.',
+    retry: 'Nochmal fragen'
   },
   context: {
     title: 'Kontext',

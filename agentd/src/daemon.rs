@@ -52,6 +52,8 @@ const CLEAR_DENIAL: &str = "The user cleared the chat instead.";
 /// Claude answers the control requests the app sends (context usage, rewinding) within a second;
 /// past this it is stuck, and the app must hear so instead of waiting forever.
 const CONTROL_WAIT: Duration = Duration::from_secs(60);
+/// A `/btw` question is a whole answer of the model, which may think for a while first.
+const SIDE_QUESTION_WAIT: Duration = Duration::from_secs(5 * 60);
 /// Lines read ahead of the pump. A few hundred absorb a burst of tokens while the pump emits; when
 /// `emit` falls behind the reader stops too, the pipe fills and Claude waits, instead of agentd
 /// queueing its output without end. A slow app does not hold up `emit`: the server gives each app
@@ -314,6 +316,7 @@ impl<W: Write + Send + 'static> Daemon<W> {
             }),
             Request::MoveSession { from, to, session_id, is_fresh } => self.move_session(id, from, to, session_id, is_fresh),
             Request::DeleteSession { profile, session_id } => self.delete_session(id, profile, session_id),
+            Request::BranchSession { profile, session_id, title } => self.branch_session(id, profile, &session_id, &title),
             Request::CreateProfile { name } => home().ok_or(DaemonError::NoHome).and_then(|home| {
                 let profile = profile_setup::create_profile(&home, &name)?;
                 self.emit(&Event::ProfileCreated { id, profile });
@@ -656,6 +659,7 @@ impl<W: Write + Send + 'static> Daemon<W> {
     fn control_for_app(self: &Arc<Self>, id: Option<u64>, tab: String, request: Value) -> Result<(), DaemonError> {
         let request_id = self.next_request_id();
         let subtype = request["subtype"].as_str().unwrap_or("control").to_string();
+        let wait = if subtype == "side_question" { SIDE_QUESTION_WAIT } else { CONTROL_WAIT };
         let is_remote_off = subtype == "remote_control" && request["enabled"] == false;
         let (answer, answered) = mpsc::channel();
         // Registered before writing: Claude may answer before `write` returns.
@@ -666,7 +670,7 @@ impl<W: Write + Send + 'static> Daemon<W> {
         }
         let daemon = Arc::clone(self);
         thread::spawn(move || {
-            let event = match answered.recv_timeout(CONTROL_WAIT) {
+            let event = match answered.recv_timeout(wait) {
                 Ok(response) => {
                     if is_remote_off && response["subtype"] == "success" {
                         daemon.end_remote_control(&tab);
@@ -1053,6 +1057,7 @@ fn tab_of(request: &Request) -> Option<String> {
         | Request::Recent { .. }
         | Request::MoveSession { .. }
         | Request::DeleteSession { .. }
+        | Request::BranchSession { .. }
         | Request::CreateProfile { .. }
         | Request::Running
         | Request::Tabs

@@ -7,7 +7,16 @@ const DESCRIPTIONS = {
   model: 'Modell wählen',
   rewind: 'Zurückspulen',
   clear: 'Neu anfangen',
-  export: 'Als Markdown kopieren'
+  export: 'Als Markdown kopieren',
+  btw: 'Zwischenfrage stellen',
+  plan: 'Planmodus',
+  diff: 'Dateien ansehen',
+  copy: 'Antwort kopieren',
+  branch: 'Chat kopieren',
+  resume: 'Frühere Sessions',
+  'remote-control': 'Am Handy freigeben',
+  login: 'Anmelden',
+  theme: 'Design wählen'
 }
 
 const listed = (name: string, description = '', argument_hint = '') => ({
@@ -25,6 +34,11 @@ describe('menuCommandsOf', () => {
       ['context', 'bull', 'Kontext zeigen', ''],
       ['clear', 'bull', 'Neu anfangen', '']
     ])
+  })
+
+  it('should list a command only the app has, with the arguments the app names', () => {
+    const menu = menuCommandsOf([], new Set(['btw']), DESCRIPTIONS, { btw: '[Frage]' })
+    expect(menu.map((c) => [c.name, c.group, c.argumentHint])).toEqual([['btw', 'bull', '[Frage]']])
   })
 
   it('should sort custom commands, skills and plugin entries after the shipped ones', () => {

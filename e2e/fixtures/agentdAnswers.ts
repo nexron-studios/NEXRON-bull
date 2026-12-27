@@ -14,6 +14,11 @@ export const OPEN_CHAT_TITLE = 'Calendar: month view'
 export const MISSING_IMAGE = 'gone.png'
 /** Has bytes of its own; all others are the same picture, which the preview takes for one */
 export const OTHER_IMAGE = 'render_tray.png'
+/** Long enough to scroll in the side question's card */
+export const SIDE_ANSWER = [
+  'Weeks start on **Monday**, set in `CalendarWeek.vue`.',
+  ...Array.from({ length: 12 }, (_, day) => `- Row ${day + 1} takes its date from the first Monday`)
+].join('\n')
 export const ANSWER_TEXT = 'I will read the week view first.'
 
 const at = (now: number) => new Date(now - 10 * 60 * 1000).toISOString()
@@ -65,7 +70,13 @@ export const setHistory = (messages: ChatMessage[] | null) => {
   longHistory = messages
 }
 
-type Request = { op: string; days?: number; tab?: string; path?: string }
+type Request = {
+  op: string
+  days?: number
+  tab?: string
+  path?: string
+  request?: { subtype: string }
+}
 
 export const answerOf = (request: Request, id: number | null, now: number): AgentdEvent | null => {
   switch (request.op) {
@@ -126,6 +137,15 @@ export const answerOf = (request: Request, id: number | null, now: number): Agen
         account: 'demo@example.com',
         cwd: PROJECT
       }
+    case 'control':
+      return request.request?.subtype === 'side_question'
+        ? {
+            type: 'control_result',
+            id,
+            tab: request.tab ?? 't1',
+            response: { response: SIDE_ANSWER, synthetic: false }
+          }
+        : null
     case 'history':
       return { type: 'history', id, has_more: false, messages: longHistory ?? historyOf(now) }
     case 'quota':
