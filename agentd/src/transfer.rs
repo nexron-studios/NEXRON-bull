@@ -36,7 +36,12 @@ pub fn branch_session(profile: &Path, session_id: &str) -> io::Result<String> {
     let complete = text.rfind('\n').map_or("", |end| &text[..=end]);
     let branch = uuid::Uuid::new_v4().to_string();
     // Quotes inside a message are escaped, so only the lines' own field matches.
-    let own = complete.replace(&format!(r#""sessionId":"{session_id}""#), &format!(r#""sessionId":"{branch}""#));
+    let mut own = complete.replace(&format!(r#""sessionId":"{session_id}""#), &format!(r#""sessionId":"{branch}""#));
+    // Large outputs are named by their path; the original's go when it is deleted. JSON escapes `\`.
+    for separator in ["/", r"\\"] {
+        let folder = |id: &str| format!("{separator}{id}{separator}tool-results{separator}");
+        own = own.replace(&folder(session_id), &folder(&branch));
+    }
     copy_dir_if_present(&project.join(session_id), &project.join(&branch))?;
     let history = profile.join("file-history");
     copy_dir_if_present(&history.join(session_id), &history.join(&branch))?;
@@ -124,14 +129,15 @@ mod tests {
         fs::write(project.join("s1").join("subagents").join("a.jsonl"), "sub").unwrap();
         fs::create_dir_all(profile.join("file-history").join("s1")).unwrap();
         fs::write(profile.join("file-history").join("s1").join("v1"), "old").unwrap();
-        let quoted = r#"{"sessionId":"s1","text":"say \"sessionId\":\"s1\""}"#;
+        let quoted = r#"{"sessionId":"s1","text":"say \"sessionId\":\"s1\"","saved":["C:\\p\\s1\\tool-results\\x.txt","/p/s1/tool-results/x.txt"]}"#;
         let source = format!("{quoted}\n{{\"sessionId\":\"s1\",\"te");
         fs::write(project.join("s1.jsonl"), &source).unwrap();
 
         let branch = branch_session(&profile, "s1").unwrap();
 
         // The line still being written stays out, and what a message quotes stays as it was.
-        let expected = format!(r#"{{"sessionId":"{branch}","text":"say \"sessionId\":\"s1\""}}"#) + "\n";
+        let saved = format!(r#"["C:\\p\\{branch}\\tool-results\\x.txt","/p/{branch}/tool-results/x.txt"]"#);
+        let expected = format!(r#"{{"sessionId":"{branch}","text":"say \"sessionId\":\"s1\"","saved":{saved}}}"#) + "\n";
         assert_eq!(fs::read_to_string(project.join(format!("{branch}.jsonl"))).unwrap(), expected);
         assert_eq!(fs::read_to_string(project.join("s1.jsonl")).unwrap(), source, "the original stays");
         assert_eq!(fs::read_to_string(project.join(&branch).join("subagents").join("a.jsonl")).unwrap(), "sub");

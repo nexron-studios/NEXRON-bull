@@ -116,6 +116,11 @@ export const useWorktreeActionsStore = defineStore('worktreeActions', () => {
    * toast speaks only when work keeps it or git fails.
    */
   const tidy = async ({ tab, title }: PendingTidy) => {
+    // A copy of the chat (`/branch`) works in the same folder; agentd only sees it once it runs.
+    const isShared = useChatStore().tabs.some(
+      (open) => open.id !== tab.id && open.machine === tab.machine && open.cwd === tab.cwd
+    )
+    if (isShared) return
     try {
       const answer = await agentdService.ask<'worktree_tidied' | 'worktree_refused'>(
         { op: TIDY_OP, tab: tab.id, cwd: tab.cwd, is_own_folder: tab.hasOwnWorktree },

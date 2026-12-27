@@ -21,6 +21,7 @@ const CHANGING_OPS: ReadonlySet<AgentdRequest['op']> = new Set([
   'configure',
   'move_session',
   'delete_session',
+  'branch_session',
   'create_profile',
   'merge_into_preview',
   'remove_worktree',

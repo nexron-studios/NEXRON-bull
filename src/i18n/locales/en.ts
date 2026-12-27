@@ -551,6 +551,7 @@ export default {
     copy_missing: 'This chat does not have that many answers yet.',
     branch_title: '{title} (copy)',
     branch_done: 'You are in the copy. The original chat stays as it was.',
+    plan_busy: 'You can plan once Claude is done. Your task is back in the composer.',
     branch_busy: 'You can copy the chat once Claude is done.',
     branch_empty: 'There is nothing in this chat to copy yet.',
     export_user: 'You',

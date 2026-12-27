@@ -118,6 +118,18 @@ describe('useWorktreeActionsStore', () => {
     )
   })
 
+  it('should keep the worktree while a copy of the chat still works in it', () => {
+    const closed = { ...worktreeTab(), hasOwnWorktree: true }
+    useChatStore().tabs = [{ ...worktreeTab(), id: 't2', sessionId: 's2' }]
+    const store = useWorktreeActionsStore()
+
+    store.schedule([{ tab: closed, title: 'Wochenansicht', dueAt: 0 }])
+    store.run(['t1'])
+
+    expect(ask).not.toHaveBeenCalled()
+    expect(store.pending).toEqual([])
+  })
+
   it('should tidy after a restart only what is due on a machine that answers again', () => {
     ask.mockResolvedValue({ type: 'worktree_tidied', id: 1, outcome: { kind: 'not_own' } })
     const worktrees = useWorktreeActionsStore()

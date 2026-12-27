@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { agentdService } from '@/api/services/agentd.service'
 import i18n from '@/i18n'
+import { startedWithin } from '@/lib/startedWithin'
 import { useChatStore } from '@/stores/chat'
 import { sideAnswerOf, sideHistoryOf, type SideExchange } from '@/utils/sideQuestions'
 
@@ -38,7 +39,7 @@ export const useSideQuestionsStore = defineStore('sideQuestions', () => {
     if (!exchange) return
     const chat = useChatStore()
     try {
-      await chat.ensureStarted(tabId)
+      await startedWithin(tabId)
       const response = await chat.askClaude(
         tabId,
         {

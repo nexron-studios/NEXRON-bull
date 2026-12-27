@@ -49,10 +49,14 @@ const isBullCommand = (name: string): name is BullCommand =>
 const pluginOf = (name: string): string | null =>
   name.includes(':') ? name.slice(0, name.indexOf(':')) : null
 
+/** The user's, a project's or a plugin's own command or skill, not one Claude Code ships. */
+export const isCustomCommand = ({ name, description }: SlashCommandProps): boolean =>
+  pluginOf(name) !== null || CUSTOM_SOURCES.has(SOURCE_SUFFIX.exec(description)?.[1] ?? '')
+
 const menuCommandOf = (command: SlashCommandProps): MenuCommand => {
   const suffix = SOURCE_SUFFIX.exec(command.description)?.[1] ?? null
   const plugin = pluginOf(command.name)
-  const isCustom = plugin !== null || (suffix !== null && CUSTOM_SOURCES.has(suffix))
+  const isCustom = isCustomCommand(command)
   const description =
     isCustom && suffix ? command.description.replace(SOURCE_SUFFIX, '') : command.description
   return {
@@ -76,8 +80,10 @@ export const menuCommandsOf = (
   bullHints: Partial<Record<BullCommand, string>> = {}
 ): MenuCommand[] => {
   const listed = new Map(claude.map((command) => [command.name, command]))
+  // A command the user wrote keeps its name, `/plan` or `/branch` included.
+  const own = new Set(claude.filter(isCustomCommand).map((command) => command.name))
   const bull = bullCommandList
-    .filter((name) => handled.has(name) || listed.has(name))
+    .filter((name) => !own.has(name) && (handled.has(name) || listed.has(name)))
     .map((name): MenuCommand => ({
       name,
       description: bullDescriptions[name],
@@ -86,7 +92,9 @@ export const menuCommandsOf = (
       source: null
     }))
   const rest = claude
-    .filter((command) => !isBullCommand(command.name) && !command.name.startsWith(INTERNAL_PREFIX))
+    .filter(
+      ({ name }) => own.has(name) || (!isBullCommand(name) && !name.startsWith(INTERNAL_PREFIX))
+    )
     .map(menuCommandOf)
   return [
     ...bull,

@@ -1051,6 +1051,8 @@ export const useChatStore = defineStore(
       if (running.includes(id)) throw new ClearRefusedError('still_running')
       if (tabOf(id)?.sessionId !== sessionId) throw new ClearRefusedError('session_changed')
       update(id, (t) => withNewSession(t, crypto.randomUUID()))
+      // No Claude ran, so agentd sends no `cleared` they would go with.
+      useSideQuestionsStore().forget(id)
       refreshRecent(machine)
     }
 

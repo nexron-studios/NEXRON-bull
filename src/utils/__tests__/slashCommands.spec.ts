@@ -41,6 +41,15 @@ describe('menuCommandsOf', () => {
     expect(menu.map((c) => [c.name, c.group, c.argumentHint])).toEqual([['btw', 'bull', '[Frage]']])
   })
 
+  it("should leave a name to the user's own command", () => {
+    const claude = [listed('plan', 'Plan a release (project)')]
+    const menu = menuCommandsOf(claude, new Set(['plan', 'btw']), DESCRIPTIONS)
+    expect(menu.map((c) => [c.name, c.group, c.description])).toEqual([
+      ['btw', 'bull', 'Zwischenfrage stellen'],
+      ['plan', 'custom', 'Plan a release']
+    ])
+  })
+
   it('should sort custom commands, skills and plugin entries after the shipped ones', () => {
     const claude = [
       listed('commit', 'Commit staged changes (user)'),

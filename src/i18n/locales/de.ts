@@ -556,6 +556,7 @@ export default {
     copy_missing: 'So viele Antworten gibt es in diesem Chat noch nicht.',
     branch_title: '{title} (Kopie)',
     branch_done: 'Du bist in der Kopie. Der ursprüngliche Chat bleibt, wie er war.',
+    plan_busy: 'Planen geht, sobald Claude fertig ist. Dein Auftrag steht wieder im Eingabefeld.',
     branch_busy: 'Kopieren geht, sobald Claude fertig ist.',
     branch_empty: 'In diesem Chat steht noch nichts, was sich kopieren ließe.',
     export_user: 'Du',

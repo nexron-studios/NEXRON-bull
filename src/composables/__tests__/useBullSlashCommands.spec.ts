@@ -6,6 +6,7 @@ import type { AgentdRequest } from '@/types/agentd.type'
 import i18n from '@/i18n'
 import router from '@/router'
 import { useChatStore } from '@/stores/chat'
+import { useDraftStore } from '@/stores/drafts'
 import { useSlashCommandsStore } from '@/stores/slashCommands'
 import { newTab, type TabStatus } from '@/utils/chatTab'
 import { useBullSlashCommands } from '../useBullSlashCommands'
@@ -67,12 +68,34 @@ describe('useBullSlashCommands', () => {
     useSlashCommandsStore().run('t1', 'plan', 'Build the month view')
     await vi.waitFor(() => expect(chat.tabs[0]?.permissionMode).toBe('default'))
     expect(send).not.toHaveBeenCalled()
+    await vi.waitFor(() =>
+      expect(useDraftStore().draftOf('t1').text).toContain('/plan Build the month view')
+    )
 
     ask.mockResolvedValue({ type: 'configured', id: 1, tab: 't1' })
     useSlashCommandsStore().run('t1', 'plan', 'Build the month view')
     await vi.waitFor(() =>
       expect(send).toHaveBeenCalledWith('t1', 'Build the month view', [], 'afterTurn')
     )
+  })
+
+  it('should leave the running turn in its mode and give the task of /plan back', async () => {
+    openTab('working')
+    useSlashCommandsStore().run('t1', 'plan', 'Build the month view')
+    await vi.waitFor(() =>
+      expect(useDraftStore().draftOf('t1').text).toContain('/plan Build the month view')
+    )
+    expect(opsAsked()).not.toContain('configure')
+  })
+
+  it("should let the user's own command of the same name run", () => {
+    openTab('idle')
+    const commands = useSlashCommandsStore()
+    commands.byTab = {
+      t1: [{ name: 'branch', description: 'Start a branch (project)', argument_hint: '' }]
+    }
+    expect(commands.run('t1', 'branch', 'fix-login')).toBe(false)
+    expect(opsAsked()).not.toContain('branch_session')
   })
 
   it('should open the copy of /branch in its own tab with the settings of the chat', async () => {

@@ -108,6 +108,19 @@ describe('useSideQuestionsStore', () => {
     expect(store.exchangesOf('t1')[0]?.state.kind).toBe('failed')
   })
 
+  it('should drop the questions when a chat without a running Claude is cleared', async () => {
+    ask.mockResolvedValueOnce(answers('1460'))
+    const store = useSideQuestionsStore()
+    await store.ask('t1', 'Which port?')
+    const chat = useChatStore()
+    chat.tabs = chat.tabs.map((tab) => ({ ...tab, status: 'ended' }))
+    ask.mockResolvedValueOnce({ type: 'running', id: 1, tabs: [] })
+
+    await chat.clearChat('t1', 's1')
+
+    expect(store.exchangesOf('t1')).toEqual([])
+  })
+
   it('should drop the questions once the chat is cleared', async () => {
     ask.mockResolvedValue(answers('1460'))
     const store = useSideQuestionsStore()

@@ -1,14 +1,11 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { promiseTimeout } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { agentdService } from '@/api/services/agentd.service'
 import i18n from '@/i18n'
+import { startedWithin } from '@/lib/startedWithin'
 import { useChatStore } from '@/stores/chat'
 import { remoteStateOfEvent, type RemoteState } from '@/utils/remoteControl'
-
-/** How long turning it on waits for an ended tab's Claude to start. */
-const START_TIMEOUT_MS = 60 * 1000
 
 /**
  * Remote Control per tab, as Claude Code's `/remote-control`: the tab's Claude joins claude.ai,
@@ -39,14 +36,6 @@ export const useRemoteControlStore = defineStore('remoteControl', () => {
     else next.delete(tabId)
     pending.value = next
   }
-
-  const startedWithin = (tabId: string) =>
-    Promise.race([
-      useChatStore().ensureStarted(tabId),
-      promiseTimeout(START_TIMEOUT_MS).then(() => {
-        throw new Error(i18n.global.t('remote_control.start_timeout'))
-      })
-    ])
 
   /** `isRunning`: Claude has just started, so there is nothing to wait for. */
   const ask = async (tabId: string, isOn: boolean, isRunning = false) => {
