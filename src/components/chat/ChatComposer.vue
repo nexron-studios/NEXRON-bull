@@ -15,6 +15,7 @@ import ChatPasteChip from '@/components/chat/ChatPasteChip.vue'
 import { useComposerMarkup } from '@/composables/useComposerMarkup'
 import { useComposerMenu } from '@/composables/useComposerMenu'
 import { useComposerPaste } from '@/composables/useComposerPaste'
+import { useDictationProfile } from '@/composables/useDictationProfile'
 import { useDroppedPaths } from '@/composables/useDroppedPaths'
 import { useImageAttachments } from '@/composables/useImageAttachments'
 import { useImageReferences } from '@/composables/useImageReferences'
@@ -95,10 +96,12 @@ const menu = useComposerMenu({
 })
 const history = usePromptHistory(() => [...tab.messages, ...tab.pending], draft, setCaret)
 // Hold Space to dictate; the microphone is this machine's, so only the app window has it.
+const dictationProfile = useDictationProfile(() => tab)
 const dictation = useSpaceDictation({
   textarea: () => field.value?.field,
   draft,
   isEnabled: () => isDesktopApp() && !isShell.value,
+  profile: () => dictationProfile.value,
   setCaret
 })
 

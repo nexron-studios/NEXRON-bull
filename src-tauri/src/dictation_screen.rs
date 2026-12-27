@@ -8,6 +8,8 @@
 //! SGR 2 (dim), typed and finished text plainly, so only the plain cells count as text. The live
 //! text takes the dim cells too, except for the placeholder.
 
+/// How Claude's standing effort hint ends (`◐ medium · /effort`). It sits where the notices do.
+const EFFORT_HINT_END: &str = "· /effort";
 const RULE: char = '─';
 const PROMPT_MARK: char = '❯';
 /// Prompt mark and the space after it, also on every following input row.
@@ -47,7 +49,8 @@ pub struct Prompt {
     /// only the placeholder is there
     pub live: String,
     pub phase: VoicePhase,
-    /// The row above the box, where Claude puts notices like "No speech detected"
+    /// The row above the box, where Claude puts notices like "No speech detected"; empty while
+    /// only the effort hint is there
     pub notice: String,
 }
 
@@ -185,8 +188,10 @@ fn prompt_of(rows: &[Row]) -> Option<Prompt> {
     }
     let notice = top
         .checked_sub(1)
-        .map(|above| rows[above].text.trim().to_string())
-        .unwrap_or_default();
+        .map(|above| rows[above].text.trim())
+        .filter(|notice| !notice.ends_with(EFFORT_HINT_END))
+        .unwrap_or_default()
+        .to_string();
     let footer: Vec<&str> = rows[bottom + 1..]
         .iter()
         .map(|row| row.text.as_str())
@@ -313,7 +318,7 @@ mod tests {
         let prompt = prompt(&parser);
         assert_eq!(prompt.text, "Hallo Welt, das ist ein Test");
         assert_eq!(prompt.phase, VoicePhase::Idle);
-        assert_eq!(prompt.notice, "◐ medium · /effort");
+        assert_eq!(prompt.notice, "");
     }
 
     #[test]

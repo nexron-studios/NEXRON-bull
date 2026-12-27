@@ -69,13 +69,17 @@ const ensureListening = () =>
 
 /** Claude Code's own dictation through a hidden `claude` on this machine (desktop app only). */
 export const dictationService = {
-  /** Starts Claude in the background unless it runs, so the next hold records at once. */
-  warm: (language: string): Promise<void> => call('dictation_warm', { language }),
+  /**
+   * Starts Claude in the background unless it runs, so the next hold records at once. `profile`
+   * is the account's folder on this machine, `null` the default one.
+   */
+  warm: (language: string, profile: string | null): Promise<void> =>
+    call('dictation_warm', { language, profile }),
 
   /** Holds Space in Claude; `listening` with the same `hold` follows once it records. */
-  start: async (language: string, hold: number): Promise<void> => {
+  start: async (language: string, profile: string | null, hold: number): Promise<void> => {
     await ensureListening()
-    return call('dictation_start', { language, hold })
+    return call('dictation_start', { language, profile, hold })
   },
 
   /** Lets go and resolves with the transcript. */
