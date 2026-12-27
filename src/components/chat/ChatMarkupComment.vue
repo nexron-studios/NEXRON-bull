@@ -13,7 +13,7 @@ import { SEND_CHORD } from '@/utils/shortcuts'
 
 // Under the desktop preview (Figma "20b"), in the same dialog as the image: the ways out and the
 // marks' notes behind a button (`ChatMarkupNotes`). A sent image (`hasComment`) also gets a field
-// for what Claude should change, ready while viewing too; an image still in the composer gets
+// for what Claude should change; an image still in the composer gets
 // none, as it is written about next to its chip there. "Ins Eingabefeld" hands it to the
 // composer to write on; "Senden" (Ctrl/Cmd+Enter) sends it as a message of its own.
 // Nothing here may grow with a mark: the image gets the height that is left, so it would shrink.

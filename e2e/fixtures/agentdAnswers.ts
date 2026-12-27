@@ -12,6 +12,8 @@ const PROJECT = 'C:\\dev\\projects\\demo-app'
 export const OPEN_CHAT_TITLE = 'Calendar: month view'
 /** The one picture `chat_image` does not find */
 export const MISSING_IMAGE = 'gone.png'
+/** Has bytes of its own; all others are the same picture, which the preview takes for one */
+export const OTHER_IMAGE = 'render_tray.png'
 export const ANSWER_TEXT = 'I will read the week view first.'
 
 const at = (now: number) => new Date(now - 10 * 60 * 1000).toISOString()
@@ -211,7 +213,10 @@ export const answerOf = (request: Request, id: number | null, now: number): Agen
             type: 'chat_image',
             id,
             media_type: 'image/png',
-            data: readFileSync('public/icons/icon-512.png', 'base64')
+            data: readFileSync(
+              `public/icons/icon-${request.path === OTHER_IMAGE ? 192 : 512}.png`,
+              'base64'
+            )
           }
     case 'branch':
       return { type: 'branch', id, branch: 'main', worktree_root: null, is_submodule: false }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Copy, Download, Minus, Plus, Redo2, Undo2 } from '@lucide/vue'
+import { Copy, Download, Minus, PenLine, Plus, Redo2, Undo2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import NchIconButton from '@/components/common/NchIconButton.vue'
 import ChatMarkupTools from '@/components/chat/ChatMarkupTools.vue'
@@ -11,10 +11,10 @@ import { stepZoom } from '@/utils/markup'
 import { REDO_CHORDS, UNDO_CHORD } from '@/utils/shortcuts'
 
 // Floating bar under the desktop preview (Figma "20", "20b"): the drawing tools with undo and redo
-// wherever the markup has somewhere to go, then zoom, copy and download. No switch between
-// viewing and marking (Jonas, 25.11.2026): drawing is always one click away.
-const { canMark } = defineProps<{ canMark: boolean }>()
-const emit = defineEmits<{ copy: []; download: [] }>()
+// while marking, else the button that brings them wherever the markup has somewhere to go; then
+// zoom, copy and download.
+const { canMark, isMarking } = defineProps<{ canMark: boolean; isMarking: boolean }>()
+const emit = defineEmits<{ mark: []; copy: []; download: [] }>()
 
 const zoom = defineModel<number>('zoom', { required: true })
 
@@ -31,7 +31,7 @@ const zoomLabel = computed(() =>
   <div
     class="flex items-center gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
   >
-    <template v-if="canMark">
+    <template v-if="isMarking">
       <ChatMarkupTools />
       <span class="mx-1 h-6 w-px bg-border" aria-hidden="true" />
       <NchIconButton
@@ -50,6 +50,13 @@ const zoomLabel = computed(() =>
       >
         <Redo2 class="size-4" aria-hidden="true" />
       </NchIconButton>
+      <span class="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+    </template>
+    <template v-else-if="canMark">
+      <Button variant="secondary" class="h-8 px-2.5 text-small" @click="emit('mark')">
+        <PenLine aria-hidden="true" />
+        {{ t('images.mark') }}
+      </Button>
       <span class="mx-1 h-6 w-px bg-border" aria-hidden="true" />
     </template>
 

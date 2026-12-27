@@ -23,10 +23,8 @@ import { isTextField } from '@/utils/textField'
 // The large preview of an image from the composer or the history (Figma "20", "20b", "M19",
 // "M20"): view and page, or draw on it. A sent image can take a comment along to the composer; an
 // image still in the composer only takes its marks and their notes, as it is written about next
-// to its chip there. The desktop always offers the drawing tools next to zoom and paging (Jonas,
-// 25.11.2026: no switch between viewing and marking). The phone has no room for both, so it
-// still switches; `initialMode` is what it opens in: the composer's own images ready to draw on,
-// sent ones to look at.
+// to its chip there. `initialMode` is what it opens in: the composer's own images ready to draw
+// on, all others to look at, with the drawing tools behind "Markieren" (Jonas, 27.12.2026).
 const { images, initialMode = 'view' } = defineProps<{
   images: LightboxImage[]
   initialMode?: LightboxMode
@@ -47,7 +45,7 @@ const mode = ref<LightboxMode>(startModeOf(initialMode, !!target))
 
 const current = computed(() => images[index.value] ?? null)
 const hasSeveral = computed(() => images.length > 1)
-const isMarking = computed(() => !!target && (!isPhone.value || mode.value === 'mark'))
+const isMarking = computed(() => !!target && mode.value === 'mark')
 // An image still in the composer is written about there, next to its chip: the preview only adds
 // marks (and their notes), no comment of its own.
 const isAttachment = computed(() => !!current.value?.id)
@@ -64,10 +62,7 @@ const { isApplying, apply, copy, download } = useLightboxActions({
   current,
   target,
   markup,
-  onApplied: () => {
-    mode.value = 'view'
-    isOpen.value = false
-  }
+  onApplied: () => (isOpen.value = false)
 })
 
 const KEY_STEPS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 }
@@ -106,9 +101,16 @@ const setOpen = (next: boolean) => {
   isOpen.value = next
 }
 
+// The phone's bar has "Markieren" for every image, so it always goes back to viewing.
 const discard = () => {
   markup.reset()
-  mode.value = 'view'
+  mode.value = isPhone.value ? 'view' : startModeOf(initialMode, !!target)
+}
+
+// The button goes with the click; without a new place the focus would drop to the page.
+const startMarking = () => {
+  mode.value = 'mark'
+  stage.value?.focus()
 }
 
 // Focus the image, not the first button: a focused icon button opens its tooltip right away.
@@ -157,31 +159,36 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   if (!event.repeat) setOpen(false)
 })
 
-// A marked copy marked again numbers on after what is painted into it already, and its notes
-// from earlier rounds come along to change.
-watch(current, (image) => markup.load(image, index.value), { immediate: true })
-
 watch(index, () => {
   natural.value = null
   zoom.value = 1
 })
 
-watch(isOpen, (open) => {
-  if (open) {
-    dismissHint()
-    mode.value = startModeOf(initialMode, !!target)
-    return
-  }
-  markup.endNote()
-  mode.value = 'view'
-  zoom.value = 1
-})
+// A marked copy marked again numbers on after what is painted into it already, and its notes
+// from earlier rounds come along to change. One watcher for both, as the image has to be loaded
+// before the mode is picked: else the marks of the one shown before would bring the tools.
+watch(
+  [current, isOpen],
+  ([image, open], [shown, wasOpen]) => {
+    if (image !== shown) markup.load(image, index.value)
+    if (open === wasOpen) return
+    if (open) {
+      dismissHint()
+      mode.value = startModeOf(initialMode, !!target)
+      return
+    }
+    // The mode stays until the next opening, or the tools would go while the preview fades out.
+    markup.endNote()
+    zoom.value = 1
+  },
+  { immediate: true }
+)
 
-// The phone shows strokes only while marking, so it switches for the ones that are there already:
-// kept from before the preview was closed, or drawn before a desktop window got this narrow. After
-// the watcher above, which picks the mode to open in.
-watch([isPhone, isOpen, markup.strokes], ([phone, open, strokes]) => {
-  if (phone && open && strokes.length) mode.value = 'mark'
+// Strokes show only while marking, so it switches for the ones that are there already: kept from
+// before the preview was closed, or on the image paged to. On the desktop a kept comment counts
+// too; the phone has its field while viewing. After the watcher above, which picks the mode to open in.
+watch([isPhone, isOpen, markup.strokes, markup.isDirty], ([phone, open, strokes, isDirty]) => {
+  if (open && target && (strokes.length || (!phone && isDirty))) mode.value = 'mark'
 })
 </script>
 
@@ -260,11 +267,13 @@ watch([isPhone, isOpen, markup.strokes], ([phone, open, strokes]) => {
             v-model:zoom="zoom"
             class="max-w-full flex-wrap justify-center"
             :can-mark="!!target"
+            :is-marking
+            @mark="startMarking"
             @copy="copy"
             @download="download"
           />
           <ChatMarkupComment
-            v-if="target && (isMarking || !isAttachment || !!current.notes?.length)"
+            v-if="target && (isMarking || !!current.notes?.length)"
             class="w-full max-w-200 shrink-0"
             :is-marking
             :has-comment="!isAttachment"
