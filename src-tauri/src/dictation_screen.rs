@@ -49,8 +49,8 @@ pub struct Prompt {
     /// only the placeholder is there
     pub live: String,
     pub phase: VoicePhase,
-    /// The row above the box, where Claude puts notices like "No speech detected"; empty while
-    /// only the effort hint is there
+    /// The row above the box, where Claude puts notices like "No speech detected"; without
+    /// the effort hint
     pub notice: String,
 }
 
@@ -188,10 +188,8 @@ fn prompt_of(rows: &[Row]) -> Option<Prompt> {
     }
     let notice = top
         .checked_sub(1)
-        .map(|above| rows[above].text.trim())
-        .filter(|notice| !notice.ends_with(EFFORT_HINT_END))
-        .unwrap_or_default()
-        .to_string();
+        .map(|above| without_effort_hint(rows[above].text.trim()).to_string())
+        .unwrap_or_default();
     let footer: Vec<&str> = rows[bottom + 1..]
         .iter()
         .map(|row| row.text.as_str())
@@ -203,6 +201,15 @@ fn prompt_of(rows: &[Row]) -> Option<Prompt> {
         phase: phase_of(&notice, &footer),
         notice,
     })
+}
+
+/// The hint stands at the end of the row, a gap away from a notice that shares it.
+fn without_effort_hint(row: &str) -> &str {
+    if !row.ends_with(EFFORT_HINT_END) {
+        return row;
+    }
+    row.rsplit_once("  ")
+        .map_or("", |(notice, _)| notice.trim_end())
 }
 
 /// The input rows as one line: a row filled to the edge was cut mid-word, any other one at a
@@ -484,6 +491,18 @@ mod tests {
                 "{notice} / {footer}"
             );
         }
+    }
+
+    #[test]
+    fn a_notice_beside_the_effort_hint_stays() {
+        let parser = screen(
+            "  No speech detected      ◐ medium · /effort",
+            &["❯\u{a0}"],
+            "",
+        );
+        assert_eq!(prompt(&parser).notice, "No speech detected");
+        let parser = screen("listening…    ◐ medium · /effort", &["❯\u{a0}"], "");
+        assert_eq!(prompt(&parser).phase, VoicePhase::Listening);
     }
 
     #[test]

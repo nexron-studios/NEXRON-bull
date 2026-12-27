@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useEventListener, useStorage, useTimeoutFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
@@ -271,9 +271,14 @@ export const useSpaceDictation = ({
   })
   useEventListener(window, 'blur', release)
   useEventListener(textarea, 'blur', release)
-  useEventListener(textarea, 'focus', () => {
+  const warm = () => {
     if (!hasDictated.value || !isEnabled()) return
     dictationService.warm(locale.value, profile()).catch(handleError)
+  }
+  useEventListener(textarea, 'focus', warm)
+  // A chat can move to another account while its field keeps the focus.
+  watch(profile, () => {
+    if (document.activeElement === textarea()) warm()
   })
   const stopListening = dictationService.onEvent(handleEvent)
   onScopeDispose(() => {

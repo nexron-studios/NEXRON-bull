@@ -31,6 +31,7 @@ vi.mock('@/lib/error', () => ({ handleError: vi.fn() }))
 
 const WORK_PROFILE = 'C:/home/.claude-work'
 const SPACE = { key: ' ', code: 'Space' }
+const account = ref(WORK_PROFILE)
 const mounted: { unmount: () => void }[] = []
 
 /** The id the composer gave the hidden Claude for its current hold. */
@@ -48,7 +49,7 @@ const mountComposer = async (initial: string, isEnabled = true) => {
         textarea: () => field.value,
         draft,
         isEnabled: () => isEnabled,
-        profile: () => WORK_PROFILE,
+        profile: () => account.value,
         setCaret
       })
       return () => h('textarea', { ref: field, value: draft.value })
@@ -417,6 +418,20 @@ describe('useSpaceDictation', () => {
       composer.caretAt(0)
 
       expect(service.warm.mock.calls).toEqual([['de', WORK_PROFILE]])
+    })
+
+    it('should start Claude again when the chat moves to another account in focus', async () => {
+      localStorage.setItem('bull.dictation.used', 'true')
+      const composer = await mountComposer('')
+      composer.caretAt(0)
+      account.value = 'C:/home/.claude-other'
+      await flushPromises()
+      account.value = WORK_PROFILE
+
+      expect(service.warm.mock.calls).toEqual([
+        ['de', WORK_PROFILE],
+        ['de', 'C:/home/.claude-other']
+      ])
     })
 
     it('should not start Claude on focus where dictation is off', async () => {
