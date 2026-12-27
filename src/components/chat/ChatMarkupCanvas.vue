@@ -112,8 +112,11 @@ const eraseTo = (point: Point) => {
 }
 
 const handleDown = (event: PointerEvent) => {
-  if (activePointer.value !== null || !event.isPrimary) return
+  // First, also for a second finger: a touch let through starts the image menu's long press.
   event.preventDefault()
+  if (activePointer.value !== null || !event.isPrimary) return
+  // Right click, on a Mac also Ctrl+click, opens the menu and must not draw.
+  if (event.button !== 0 || event.ctrlKey) return
   // An open field ends with the next click on the image, whatever that click does.
   placing.closeAll()
   trackHover(event)
@@ -152,6 +155,13 @@ const handleMove = (event: PointerEvent) => {
     stroke.points.push(point)
   }
   redraw()
+}
+
+// Holding a finger or pen still while drawing asks for a menu too; only the mouse gets it.
+const handleContextMenu = (event: MouseEvent) => {
+  if (!(event instanceof PointerEvent) || !['touch', 'pen'].includes(event.pointerType)) return
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 const isVisible = (stroke: LineStroke) => {
@@ -214,6 +224,7 @@ watch(canvas, redraw)
     @pointerup="handleUp"
     @pointercancel="handleCancel"
     @pointerleave="hover = null"
+    @contextmenu="handleContextMenu"
   />
   <div
     v-if="eraserCursor"
