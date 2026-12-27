@@ -87,15 +87,6 @@ const needsToken = computed(() => {
         </div>
         <RouterView />
       </template>
-      <!-- iOS blurs what lies at the top edge of a home screen app, about 30 px below the notch too,
-           and with it the titles in the phone bars. Over an opaque fixed bar it draws a plain colour
-           instead. Inside the shell, so it steps back with it behind a sheet. -->
-      <div
-        v-if="!isDesktopApp()"
-        class="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)]"
-        :class="isBridgeUnreachable ? 'bg-popover' : 'bg-background'"
-        aria-hidden="true"
-      />
     </div>
     <Toaster />
     <NchCopyHint />
