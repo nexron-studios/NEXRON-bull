@@ -7,8 +7,8 @@ import { handleError } from '@/lib/error'
 import { useSpaceDictation } from '../useSpaceDictation'
 
 const service = vi.hoisted(() => ({
-  warm: vi.fn<(language: string) => Promise<void>>(),
-  start: vi.fn<(language: string, hold: number) => Promise<void>>(),
+  warm: vi.fn<(language: string, profile: string | null) => Promise<void>>(),
+  start: vi.fn<(language: string, profile: string | null, hold: number) => Promise<void>>(),
   stop: vi.fn<() => Promise<string>>(),
   cancel: vi.fn<() => Promise<void>>(),
   listener: null as ((event: DictationEvent) => void) | null
@@ -29,11 +29,13 @@ vi.mock('@/api/services/dictation.service', async (importOriginal) => ({
 }))
 vi.mock('@/lib/error', () => ({ handleError: vi.fn() }))
 
+const WORK_PROFILE = 'C:/home/.claude-work'
 const SPACE = { key: ' ', code: 'Space' }
+const account = ref(WORK_PROFILE)
 const mounted: { unmount: () => void }[] = []
 
 /** The id the composer gave the hidden Claude for its current hold. */
-const lastHold = (): number => service.start.mock.lastCall?.[1] ?? -1
+const lastHold = (): number => service.start.mock.lastCall?.[2] ?? -1
 
 /** The composer's part: a textarea whose keydown goes through the dictation first. */
 const mountComposer = async (initial: string, isEnabled = true) => {
@@ -47,6 +49,7 @@ const mountComposer = async (initial: string, isEnabled = true) => {
         textarea: () => field.value,
         draft,
         isEnabled: () => isEnabled,
+        profile: () => account.value,
         setCaret
       })
       return () => h('textarea', { ref: field, value: draft.value })
@@ -356,7 +359,7 @@ describe('useSpaceDictation', () => {
     await holdBriefly()
     await holdBriefly()
 
-    expect(new Set(service.start.mock.calls.map(([, hold]) => hold)).size).toBe(2)
+    expect(new Set(service.start.mock.calls.map(([, , hold]) => hold)).size).toBe(2)
   })
 
   it('should end a press from an input source that sends Space without a key code', async () => {
@@ -414,7 +417,21 @@ describe('useSpaceDictation', () => {
       composer.textarea().blur()
       composer.caretAt(0)
 
-      expect(service.warm.mock.calls).toEqual([['de']])
+      expect(service.warm.mock.calls).toEqual([['de', WORK_PROFILE]])
+    })
+
+    it('should start Claude again when the chat moves to another account in focus', async () => {
+      localStorage.setItem('bull.dictation.used', 'true')
+      const composer = await mountComposer('')
+      composer.caretAt(0)
+      account.value = 'C:/home/.claude-other'
+      await flushPromises()
+      account.value = WORK_PROFILE
+
+      expect(service.warm.mock.calls).toEqual([
+        ['de', WORK_PROFILE],
+        ['de', 'C:/home/.claude-other']
+      ])
     })
 
     it('should not start Claude on focus where dictation is off', async () => {

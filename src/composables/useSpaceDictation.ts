@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useEventListener, useStorage, useTimeoutFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
@@ -41,6 +41,8 @@ interface SpaceDictationOptions {
   draft: Ref<string>
   /** Off in the browser, in the shell mode and wherever Space must stay a plain space */
   isEnabled: () => boolean
+  /** The account that dictates, a profile folder on this machine; `null` is the default one */
+  profile: () => string | null
   setCaret: (at: number) => void
 }
 
@@ -57,6 +59,7 @@ export const useSpaceDictation = ({
   textarea,
   draft,
   isEnabled,
+  profile,
   setCaret
 }: SpaceDictationOptions) => {
   const state = ref<DictationState>({ kind: 'idle' })
@@ -143,7 +146,7 @@ export const useSpaceDictation = ({
     if (state.value.kind !== 'pressed') return
     const { press } = state.value
     state.value = { kind: 'engaged', press }
-    enqueue(() => dictationService.start(locale.value, press.id)).catch((error) =>
+    enqueue(() => dictationService.start(locale.value, profile(), press.id)).catch((error) =>
       fail(press, error)
     )
   }
@@ -268,8 +271,14 @@ export const useSpaceDictation = ({
   })
   useEventListener(window, 'blur', release)
   useEventListener(textarea, 'blur', release)
-  useEventListener(textarea, 'focus', () => {
-    if (hasDictated.value && isEnabled()) dictationService.warm(locale.value).catch(handleError)
+  const warm = () => {
+    if (!hasDictated.value || !isEnabled()) return
+    dictationService.warm(locale.value, profile()).catch(handleError)
+  }
+  useEventListener(textarea, 'focus', warm)
+  // A chat can move to another account while its field keeps the focus.
+  watch(profile, () => {
+    if (document.activeElement === textarea()) warm()
   })
   const stopListening = dictationService.onEvent(handleEvent)
   onScopeDispose(() => {

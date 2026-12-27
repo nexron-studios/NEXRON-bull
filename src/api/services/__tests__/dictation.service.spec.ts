@@ -32,12 +32,16 @@ describe('dictationService', () => {
     expect(invoke).toHaveBeenCalledWith('dictation_stop', undefined)
   })
 
-  it('should start with the language to dictate in', async () => {
+  it('should start with the language and the account to dictate with', async () => {
     invoke.mockResolvedValue(undefined)
 
-    await dictationService.start('de', 3)
+    await dictationService.start('de', 'C:/home/.claude-work', 3)
 
-    expect(invoke).toHaveBeenCalledWith('dictation_start', { language: 'de', hold: 3 })
+    expect(invoke).toHaveBeenCalledWith('dictation_start', {
+      language: 'de',
+      profile: 'C:/home/.claude-work',
+      hold: 3
+    })
   })
 
   it('should turn a failure of the Rust side into a DictationError', async () => {

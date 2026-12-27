@@ -9,6 +9,7 @@
 //! The microphone is this machine's, also for a chat that runs on another one.
 
 use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::thread::{self, JoinHandle};
@@ -20,7 +21,9 @@ use tauri::State;
 
 use crate::connections::lock;
 use crate::dictation_screen::{Prompt, ScreenView, TrustChoice, VoicePhase};
-use crate::dictation_session::{HiddenClaude, KEY_DOWN, KEY_ESCAPE, KEY_SPACE, KEYS_CLEAR_LINE};
+use crate::dictation_session::{
+    HiddenClaude, KEY_DOWN, KEY_ESCAPE, KEY_SPACE, KEYS_CLEAR_LINE, Voice,
+};
 
 pub const DICTATION_EVENT: &str = "dictation";
 
@@ -159,13 +162,13 @@ impl Hold {
 /// The last warm-up that failed, until a Claude gets ready: it pauses the next warm-ups. A press
 /// still tries itself; at worst one that came during a failing warm-up waits for both.
 struct WarmFailure {
-    language: String,
+    voice: Voice,
     at: Instant,
 }
 
 impl WarmFailure {
-    fn pauses(&self, language: &str, now: Instant) -> bool {
-        self.language == language && now.duration_since(self.at) < WARM_PAUSE
+    fn pauses(&self, voice: &Voice, now: Instant) -> bool {
+        self.voice == *voice && now.duration_since(self.at) < WARM_PAUSE
     }
 }
 
@@ -204,24 +207,22 @@ impl DictationHost {
         }
     }
 
-    /// Starts a Claude for `language` in the background unless one runs, so that the next press
-    /// records at once instead of waiting for Claude to start.
-    pub fn warm(&self, language: &str) {
+    /// Starts a Claude for `voice` in the background unless one runs on its account, so that the
+    /// next press records at once instead of waiting for Claude to start.
+    pub fn warm(&self, voice: Voice) {
         let inner = Arc::clone(&self.inner);
-        let language = language_of(language);
-        thread::spawn(move || inner.warm_up(&language));
+        thread::spawn(move || inner.warm_up(&voice));
     }
 
     /// Starts holding Space in a ready Claude; `Listening` for `hold` follows once it records.
-    pub fn start(&self, language: &str, hold: u64) -> Result<(), DictationError> {
+    pub fn start(&self, voice: &Voice, hold: u64) -> Result<(), DictationError> {
         let _op = lock(&self.inner.op);
         *lock(&self.inner.last_used) = Instant::now();
-        let language = language_of(language);
         if let Some(previous) = lock(&self.inner.hold).take() {
             // A hold nobody released is over; only the cleaning up below matters.
             let _ = previous.finish();
         }
-        let claude = self.inner.ready_claude(&language)?;
+        let claude = self.inner.ready_claude(voice)?;
         settle_to_idle(&claude)?;
         clear_input(&claude)?;
         let baseline = prompt_of(&claude)
@@ -297,10 +298,10 @@ impl DictationHost {
 }
 
 impl Inner {
-    /// A Claude for `language` when none runs. Any running one stays, also one in another
-    /// language or with Space held in it: the press switches the language. A focus never extends
+    /// A Claude for `voice` when none runs on its account. One that does stays, also in another
+    /// language: the press switches that. So does one with Space held in it. A focus never extends
     /// a running Claude's life either, so it can still end idle; only a new one counts as use.
-    fn warm_up(&self, language: &str) {
+    fn warm_up(&self, voice: &Voice) {
         // A press or another warm-up holds it: that one gets Claude ready already. So does the
         // idle check, for a moment every `IDLE_CHECK`: a focus right then warms nothing, the
         // next one does.
@@ -309,12 +310,16 @@ impl Inner {
         };
         let is_paused = lock(&self.warm_failure)
             .as_ref()
-            .is_some_and(|failure| failure.pauses(language, Instant::now()));
-        if self.current().is_some() || is_paused || self.is_shut_down.load(Ordering::SeqCst) {
+            .is_some_and(|failure| failure.pauses(voice, Instant::now()));
+        let is_served = self
+            .current()
+            .is_some_and(|claude| claude.voice.profile == voice.profile);
+        let is_held = lock(&self.hold).is_some();
+        if is_served || is_held || is_paused || self.is_shut_down.load(Ordering::SeqCst) {
             return;
         }
         *lock(&self.last_used) = Instant::now();
-        let Err(error) = self.ready_claude(language) else {
+        let Err(error) = self.ready_claude(voice) else {
             return;
         };
         // The window closed meanwhile: nobody is left to dictate.
@@ -324,7 +329,7 @@ impl Inner {
         // Only a head start: a later press starts Claude again and reports a failure itself.
         eprintln!("dictation: warming up Claude failed: {error}");
         *lock(&self.warm_failure) = Some(WarmFailure {
-            language: language.to_string(),
+            voice: voice.clone(),
             at: Instant::now(),
         });
     }
@@ -360,14 +365,14 @@ impl Inner {
             .filter(|claude| claude.is_alive())
     }
 
-    /// The running Claude, or a new one when there is none or it dictates another language.
+    /// The running Claude, or a new one when there is none or it runs for another voice.
     /// The caller holds `op`.
-    fn ready_claude(&self, language: &str) -> Result<Arc<HiddenClaude>, DictationError> {
-        let running = self.current().filter(|claude| claude.language == language);
+    fn ready_claude(&self, voice: &Voice) -> Result<Arc<HiddenClaude>, DictationError> {
+        let running = self.current().filter(|claude| claude.voice == *voice);
         let claude = match running {
             Some(claude) => claude,
             None => {
-                let claude = Arc::new(HiddenClaude::spawn(language)?);
+                let claude = Arc::new(HiddenClaude::spawn(voice)?);
                 self.adopt(Arc::clone(&claude))?;
                 claude
             }
@@ -398,6 +403,19 @@ fn end_when_idle(inner: &Inner) {
             claude.shut_down();
         }
     }
+}
+
+fn voice_of(language: &str, profile: Option<PathBuf>) -> Voice {
+    Voice {
+        language: language_of(language),
+        profile: profile.filter(|dir| !is_default_profile(dir)),
+    }
+}
+
+/// The default profile keeps its `.claude.json` next to `~/.claude`, not inside: with
+/// `CLAUDE_CONFIG_DIR` on it Claude would start from a blank state, as in agentd's `claude.rs`.
+fn is_default_profile(dir: &Path) -> bool {
+    crate::connections::home_folder().is_some_and(|home| dir == home.join(".claude"))
 }
 
 /// A language code as Claude's `language` setting takes it, else English.
@@ -638,17 +656,18 @@ fn wait_for(claude: &HiddenClaude, timeout: Duration, is_done: impl Fn(&Prompt) 
 }
 
 #[tauri::command]
-pub fn dictation_warm(host: State<'_, DictationHost>, language: String) {
-    host.warm(&language);
+pub fn dictation_warm(host: State<'_, DictationHost>, language: String, profile: Option<PathBuf>) {
+    host.warm(voice_of(&language, profile));
 }
 
 #[tauri::command(async)]
 pub fn dictation_start(
     host: State<'_, DictationHost>,
     language: String,
+    profile: Option<PathBuf>,
     hold: u64,
 ) -> Result<(), DictationError> {
-    host.start(&language, hold)
+    host.start(&voice_of(&language, profile), hold)
 }
 
 #[tauri::command(async)]
@@ -744,6 +763,14 @@ mod tests {
     }
 
     #[test]
+    fn the_default_profile_folder_is_no_other_account() {
+        let home = crate::connections::home_folder().unwrap();
+        let work = home.join(".claude-work");
+        assert_eq!(voice_of("de", Some(home.join(".claude"))).profile, None);
+        assert_eq!(voice_of("de", Some(work.clone())).profile, Some(work));
+    }
+
+    #[test]
     fn a_notice_that_was_there_before_is_no_detail() {
         assert_eq!(
             notice_unless("◐ medium · /effort", "◐ medium · /effort"),
@@ -788,7 +815,7 @@ mod tests {
     const STAND_IN_SECS: u32 = 60;
 
     /// A process in Claude's place that only waits, so the slot holds one that is alive.
-    fn waiting_claude(language: &str) -> Arc<HiddenClaude> {
+    fn waiting_claude(voice: &Voice) -> Arc<HiddenClaude> {
         let command = if cfg!(windows) {
             let mut command = CommandBuilder::new("cmd");
             command.args([
@@ -802,17 +829,17 @@ mod tests {
             command.arg(STAND_IN_SECS.to_string());
             command
         };
-        Arc::new(HiddenClaude::spawn_command(language, command).unwrap())
+        Arc::new(HiddenClaude::spawn_command(voice, command).unwrap())
     }
 
     #[test]
-    fn a_warm_up_leaves_any_running_claude_alone() {
+    fn a_warm_up_leaves_a_running_claude_of_its_account_alone() {
         let host = DictationHost::new(|_| {});
-        let claude = waiting_claude("en");
+        let claude = waiting_claude(&voice_of("en", None));
         host.inner.adopt(Arc::clone(&claude)).unwrap();
         let used = *lock(&host.inner.last_used);
 
-        host.inner.warm_up("de");
+        host.inner.warm_up(&voice_of("de", None));
 
         assert!(Arc::ptr_eq(&host.inner.current().unwrap(), &claude));
         assert_eq!(*lock(&host.inner.last_used), used);
@@ -824,7 +851,7 @@ mod tests {
         const ENDED_WITHIN: Duration = Duration::from_secs(8);
         let host = DictationHost::new(|_| {});
         host.shut_down();
-        let claude = waiting_claude("de");
+        let claude = waiting_claude(&voice_of("de", None));
 
         let adopted = host.inner.adopt(Arc::clone(&claude));
 
@@ -838,21 +865,25 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_warm_up_pauses_the_next_ones_for_its_language() {
+    fn a_failed_warm_up_pauses_the_next_ones_for_its_voice() {
         let ended = Instant::now();
+        let voice = voice_of("de", None);
+        let other_account = voice_of("de", Some("work".into()));
         let failure = WarmFailure {
-            language: "de".to_string(),
+            voice: voice.clone(),
             at: ended,
         };
 
-        assert!(failure.pauses("de", ended));
-        assert!(failure.pauses("de", ended + WARM_PAUSE - Duration::from_secs(1)));
-        assert!(!failure.pauses("de", ended + WARM_PAUSE));
-        assert!(!failure.pauses("en", ended));
+        assert!(failure.pauses(&voice, ended));
+        assert!(failure.pauses(&voice, ended + WARM_PAUSE - Duration::from_secs(1)));
+        assert!(!failure.pauses(&voice, ended + WARM_PAUSE));
+        assert!(!failure.pauses(&voice_of("en", None), ended));
+        assert!(!failure.pauses(&other_account, ended));
     }
 
     /// Drives the real `claude` on this machine: warmed up, it must record (silence) right away
-    /// and come back with an empty input. Run with `cargo test -- --ignored real_claude`.
+    /// and come back with an empty input. Run with `cargo test -- --ignored real_claude`;
+    /// `BULL_TEST_PROFILE` names a profile folder other than `~/.claude`.
     #[test]
     #[ignore = "starts the installed claude and records from the microphone"]
     fn real_claude_records_and_cleans_up() {
@@ -868,14 +899,18 @@ mod tests {
             // The test may be over already.
             let _ = lock(&sender).send(event);
         });
-        host.warm("de");
+        let voice = voice_of(
+            "de",
+            std::env::var_os("BULL_TEST_PROFILE").map(PathBuf::from),
+        );
+        host.warm(voice.clone());
         let deadline = Instant::now() + READY_TIMEOUT;
         while host.inner.current().and_then(|c| prompt_of(&c)).is_none() {
             assert!(Instant::now() < deadline, "warming up took too long");
             thread::sleep(POLL);
         }
         let pressed = Instant::now();
-        host.start("de", 1).unwrap();
+        host.start(&voice, 1).unwrap();
         let listening = DictationEvent {
             hold: 1,
             event: HoldEvent::Listening,
@@ -895,13 +930,13 @@ mod tests {
         ));
         let claude = host.inner.current().unwrap();
         assert_eq!(prompt_of(&claude).unwrap().text, "");
-        host.start("de", 2).unwrap();
+        host.start(&voice, 2).unwrap();
         thread::sleep(HOLD);
         host.cancel().unwrap();
         assert_eq!(prompt_of(&claude).unwrap().text, "");
         // Let go before Claude records: the spaces it typed meanwhile must go again.
         for hold in FIRST_SHORT_HOLD..FIRST_SHORT_HOLD + SHORT_HOLDS {
-            host.start("de", hold).unwrap();
+            host.start(&voice, hold).unwrap();
             thread::sleep(SHORT_HOLD);
             host.cancel().unwrap();
             assert_eq!(prompt_of(&claude).unwrap().text, "");

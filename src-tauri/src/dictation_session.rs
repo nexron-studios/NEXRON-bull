@@ -42,10 +42,19 @@ const KEY_ENTER: &str = "\r";
 /// terminal would.
 const CURSOR_REQUEST: &[u8] = b"\x1b[6n";
 
+/// What a hidden Claude is started for; one started for another voice does not serve this one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Voice {
+    pub language: String,
+    /// `CLAUDE_CONFIG_DIR` of the account that dictates; `None` is the default profile, which
+    /// must run without it.
+    pub profile: Option<PathBuf>,
+}
+
 type Writer = Arc<Mutex<Box<dyn Write + Send>>>;
 
 pub struct HiddenClaude {
-    pub language: String,
+    pub voice: Voice,
     parser: Arc<Mutex<vt100::Parser>>,
     writer: Writer,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
@@ -55,12 +64,12 @@ pub struct HiddenClaude {
 }
 
 impl HiddenClaude {
-    pub fn spawn(language: &str) -> Result<Self, DictationError> {
-        Self::spawn_command(language, command_of(language)?)
+    pub fn spawn(voice: &Voice) -> Result<Self, DictationError> {
+        Self::spawn_command(voice, command_of(voice)?)
     }
 
     /// `command` in place of Claude, so tests can stand in a process that only waits.
-    pub fn spawn_command(language: &str, command: CommandBuilder) -> Result<Self, DictationError> {
+    pub fn spawn_command(voice: &Voice, command: CommandBuilder) -> Result<Self, DictationError> {
         let size = PtySize {
             rows: ROWS.get(),
             cols: COLS.get(),
@@ -98,9 +107,8 @@ impl HiddenClaude {
             let _ = child.wait();
             alive.store(false, Ordering::Relaxed);
         });
-        let language = language.to_string();
         Ok(Self {
-            language,
+            voice: voice.clone(),
             parser,
             writer,
             killer,
@@ -234,11 +242,11 @@ fn cursor_report(screen: &vt100::Screen) -> String {
 /// `--safe-mode` keeps the user's hooks, MCP servers, plugins, status line and key bindings out
 /// (a rebound Space would not record); `--settings` turns voice on in hold mode for this process
 /// only and never sends on release, whatever the user's own settings say.
-fn command_of(language: &str) -> Result<CommandBuilder, DictationError> {
+fn command_of(voice: &Voice) -> Result<CommandBuilder, DictationError> {
     let program = crate::claude_program::find().ok_or(DictationError::ClaudeMissing)?;
     let settings = serde_json::json!({
         "voice": { "enabled": true, "mode": "hold", "autoSubmit": false },
-        "language": language,
+        "language": voice.language,
         // Keeps the input steady while recording: no level bar in place of the cursor.
         "prefersReducedMotion": true
     });
@@ -246,6 +254,9 @@ fn command_of(language: &str) -> Result<CommandBuilder, DictationError> {
     command.args(["--safe-mode", "--settings", &settings.to_string()]);
     command.cwd(work_folder()?);
     crate::terminal::scrub_inherited_env(&mut command);
+    if let Some(profile) = &voice.profile {
+        command.env("CLAUDE_CONFIG_DIR", profile);
+    }
     command.env("PATH", &program.search_path);
     command.env("TERM", "xterm-256color");
     // Updates are the terminal's job; this one runs for hours and must not compete with it.
