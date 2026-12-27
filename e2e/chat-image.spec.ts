@@ -51,3 +51,30 @@ test('shows the pictures Claude embeds, in the text and in callouts', async ({ p
   await pictureOf('render_tray.png').click()
   await expect(page.getByRole('dialog').locator('img')).toBeVisible()
 })
+
+test('a picture in the chat opens to look at, the drawing tools come with a click', async ({
+  page,
+  isMobile
+}) => {
+  await page.goto('/?tab=t1')
+  await page.locator('[data-label="Side view"]').scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'View Side view' }).click()
+  const preview = page.getByRole('dialog')
+  await expect(preview.locator('img')).toBeVisible()
+  await expect(preview.locator('canvas')).toHaveCount(0)
+  await expect(preview.getByRole('button', { name: 'Pen' })).toHaveCount(0)
+  if (!isMobile) await expect(preview.getByRole('textbox')).toHaveCount(0)
+
+  await preview.getByRole('button', { name: 'Mark up' }).click()
+  await expect(preview.locator('canvas')).toBeVisible()
+  if (isMobile) return
+
+  // Kept marks bring the tools along; without them it opens to look at again.
+  await preview.locator('canvas').click()
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await page.getByRole('button', { name: 'View Side view' }).click()
+  await expect(preview.locator('canvas')).toBeVisible()
+  await preview.getByRole('button', { name: 'Discard' }).click()
+  await expect(preview.locator('canvas')).toHaveCount(0)
+})
