@@ -123,6 +123,7 @@ onMounted(() => {
     ]"
     :style="position.style"
     @pointerdown.stop
+    @contextmenu.stop
   >
     <template v-if="variant === 'note'">
       <span
