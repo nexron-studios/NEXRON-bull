@@ -100,3 +100,52 @@ test('the phone shows kept marks again', async ({ page, isMobile }, { project })
   await expect(canvas).toBeVisible()
   await expect(page.getByRole('button', { name: 'Send', exact: true }).last()).toBeEnabled()
 })
+
+test('right click on the image copies the picture and draws nothing', async ({
+  page,
+  context,
+  isMobile
+}) => {
+  test.skip(isMobile, 'the phone copies with its button')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/?tab=t1')
+  await expect(page.getByRole('combobox', { name: 'Message to Claude' })).toBeVisible()
+  const red = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 300 })
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('no 2d context')
+    ctx.fillStyle = 'rgb(255 0 0)'
+    ctx.fillRect(0, 0, 400, 300)
+    return canvas.toDataURL('image/png').split(',')[1] ?? ''
+  })
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: Buffer.from(red, 'base64') })
+  await page.getByRole('button', { name: 'View red.png' }).first().click()
+  const canvas = page.getByRole('dialog').locator('canvas')
+  await expect(canvas).toBeVisible()
+
+  await canvas.click({ button: 'right' })
+  const copy = page.getByRole('menuitem', { name: 'Copy image' })
+  await expect(copy).toBeVisible()
+
+  // Esc means the menu, not the preview under it.
+  await page.keyboard.press('Escape')
+  await expect(copy).toHaveCount(0)
+  await expect(canvas).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  await canvas.click({ button: 'right' })
+  await copy.click()
+  await expect(page.getByText('Image copied')).toBeVisible()
+  const copied = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    if (!item) throw new Error('the clipboard is empty')
+    const bitmap = await createImageBitmap(await item.getType('image/png'))
+    const { width, height } = bitmap
+    const ctx = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')
+    ctx?.drawImage(bitmap, 0, 0)
+    return { width, height, pixel: [...(ctx?.getImageData(200, 150, 1, 1).data ?? [])] }
+  })
+  expect(copied).toEqual({ width: 400, height: 300, pixel: [255, 0, 0, 255] })
+})

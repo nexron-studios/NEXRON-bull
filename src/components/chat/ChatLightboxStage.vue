@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Copy, Download } from '@lucide/vue'
 import { useElementSize, useSwipe } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import NchIconButton from '@/components/common/NchIconButton.vue'
 import ChatMarkupCanvas from '@/components/chat/ChatMarkupCanvas.vue'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
 import type { LightboxImage } from '@/utils/attachments'
 import { fitSize, naturalSizeOf, type Size } from '@/utils/markup'
 
 // The image in the middle of the preview, fitted and zoomed, with the drawing layer on top while
 // marking. Desktop pages with arrows on the image, while marking too; phones by swiping it, which
 // drawing with a finger would trigger, so not while marking.
+// Right click opens Bull's own menu: the webview's would copy the drawing layer, which is
+// transparent and pastes as a blank picture. The phone keeps its own long press.
 const { image, natural, zoom, isMarking, canPage, isPhone } = defineProps<{
   image: LightboxImage
   natural: Size | null
@@ -19,9 +27,15 @@ const { image, natural, zoom, isMarking, canPage, isPhone } = defineProps<{
   canPage: boolean
   isPhone: boolean
 }>()
-const emit = defineEmits<{ step: [delta: number]; load: [size: Size] }>()
+const emit = defineEmits<{
+  step: [delta: number]
+  load: [size: Size]
+  copy: []
+  download: []
+}>()
 
 const stage = ref<HTMLElement | null>(null)
+const isMenuOpen = ref(false)
 
 const { t } = useI18n()
 const box = useElementSize(stage)
@@ -54,21 +68,40 @@ defineExpose({ focus })
       class="absolute inset-0 flex overflow-auto outline-none"
       :class="[isPhone ? 'px-4' : 'p-1', { 'touch-pan-y': isPhone && !isMarking }]"
     >
-      <div
-        class="relative m-auto shrink-0 overflow-hidden"
-        :class="isPhone ? 'rounded-xl' : 'rounded-lg border border-border shadow-2xl'"
-        :style="shown ? { width: `${shown.width}px`, height: `${shown.height}px` } : undefined"
-      >
-        <img
-          :key="image.src"
-          :src="image.src"
-          :alt="image.name"
-          draggable="false"
-          class="block size-full object-contain select-none"
-          @load="emit('load', naturalSizeOf($event))"
-        />
-        <ChatMarkupCanvas v-if="isMarking && natural" :key="image.src" :natural />
-      </div>
+      <ContextMenu v-model:open="isMenuOpen">
+        <ContextMenuTrigger as-child :disabled="isPhone">
+          <div
+            class="relative m-auto shrink-0 overflow-hidden"
+            :class="isPhone ? 'rounded-xl' : 'rounded-lg border border-border shadow-2xl'"
+            :style="shown ? { width: `${shown.width}px`, height: `${shown.height}px` } : undefined"
+          >
+            <img
+              :key="image.src"
+              :src="image.src"
+              :alt="image.name"
+              draggable="false"
+              class="block size-full object-contain select-none"
+              @load="emit('load', naturalSizeOf($event))"
+            />
+            <ChatMarkupCanvas v-if="isMarking && natural" :key="image.src" :natural />
+          </div>
+        </ContextMenuTrigger>
+        <!-- Its keys stop here: the preview listens on the window for Esc and the arrows. -->
+        <ContextMenuContent
+          class="w-auto min-w-48"
+          @keydown.stop
+          @keydown.esc.prevent="isMenuOpen = false"
+        >
+          <ContextMenuItem @select="emit('copy')">
+            <Copy aria-hidden="true" />
+            {{ t('images.copy') }}
+          </ContextMenuItem>
+          <ContextMenuItem @select="emit('download')">
+            <Download aria-hidden="true" />
+            {{ t('images.download') }}
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
     </div>
     <template v-if="canPage && !isPhone">
       <NchIconButton

@@ -113,6 +113,8 @@ const eraseTo = (point: Point) => {
 
 const handleDown = (event: PointerEvent) => {
   if (activePointer.value !== null || !event.isPrimary) return
+  // Right click, on a Mac also Ctrl+click, opens the menu and must not draw.
+  if (event.button !== 0 || event.ctrlKey) return
   event.preventDefault()
   // An open field ends with the next click on the image, whatever that click does.
   placing.closeAll()

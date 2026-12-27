@@ -253,6 +253,8 @@ watch([isPhone, isOpen, markup.strokes], ([phone, open, strokes]) => {
             :is-phone="false"
             @step="step"
             @load="natural = $event"
+            @copy="copy"
+            @download="download"
           />
           <ChatLightboxToolbar
             v-model:zoom="zoom"
