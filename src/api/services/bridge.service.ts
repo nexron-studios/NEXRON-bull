@@ -44,13 +44,16 @@ interface PendingSend {
   reject: (error: Error) => void
 }
 
-interface PendingPush {
+/** A push setting or a wake, which the bridge itself answers */
+interface PendingAnswer {
   resolve: () => void
   reject: (error: Error) => void
 }
 
 const status = ref<BridgeStatus>('connecting')
 const machines = ref<string[]>([])
+/** Those of them the bridge can wake from standby */
+const wakeable = ref<string[]>([])
 /** The bridge's own machine by name, the one without `machine`; kept for a start without it */
 const host = ref(localStorage.getItem(HOST_KEY) ?? '')
 /** The bridge's VAPID key; `null` while unknown or when the bridge sends no push */
@@ -65,7 +68,7 @@ const isUnreachable = ref(false)
 let socket: WebSocket | null = null
 let nextSeq = 1
 const pendingSends = new Map<number, PendingSend>()
-const pendingPushes = new Map<number, PendingPush>()
+const pendingAnswers = new Map<number, PendingAnswer>()
 /** The open connections of this socket and their machine; all end with it. */
 const connections = new Map<number, Machine>()
 let readyWaiters: (() => void)[] = []
@@ -95,6 +98,7 @@ const onMessage = (message: BridgeMessage) => {
   switch (message.type) {
     case 'ready':
       machines.value = message.machines
+      wakeable.value = message.wakeable
       host.value = message.host
       localStorage.setItem(HOST_KEY, message.host)
       pushKey.value = message.pushKey
@@ -117,14 +121,15 @@ const onMessage = (message: BridgeMessage) => {
     case 'failed': {
       const error = new Error(message.message)
       pendingSends.get(message.seq)?.reject(error)
-      pendingPushes.get(message.seq)?.reject(error)
+      pendingAnswers.get(message.seq)?.reject(error)
       pendingSends.delete(message.seq)
-      pendingPushes.delete(message.seq)
+      pendingAnswers.delete(message.seq)
       return
     }
     case 'push_saved':
-      pendingPushes.get(message.seq)?.resolve()
-      pendingPushes.delete(message.seq)
+    case 'waking':
+      pendingAnswers.get(message.seq)?.resolve()
+      pendingAnswers.delete(message.seq)
       return
     case 'event':
       return emitLine(message.line)
@@ -145,9 +150,9 @@ const onClose = (code: number) => {
   for (const waiter of pendingSends.values())
     waiter.reject(new AgentdDisconnectedError(waiter.machine))
   pendingSends.clear()
-  for (const waiter of pendingPushes.values())
-    waiter.reject(new Error('the bridge connection ended before the push setting was saved'))
-  pendingPushes.clear()
+  for (const waiter of pendingAnswers.values())
+    waiter.reject(new Error('the bridge connection ended before it answered'))
+  pendingAnswers.clear()
   const ended = [...connections]
   connections.clear()
   ended.forEach(([connection, machine]) => lost(machine, connection))
@@ -213,7 +218,7 @@ const reconnectNow = () => {
 }
 
 export const bridgeService = {
-  state: readonly({ status, host, machines, isSigningIn, isUnreachable, pushKey }),
+  state: readonly({ status, host, machines, isSigningIn, isUnreachable, pushKey, wakeable }),
 
   /** Opens the socket with the stored token, or waits for one to be entered. */
   start: () => {
@@ -260,7 +265,7 @@ export const bridgeService = {
     if (!isReady()) throw new Error('Bull is not connected to the bridge')
     const seq = nextSeq++
     const saved = new Promise<void>((resolve, reject) =>
-      pendingPushes.set(seq, { resolve, reject })
+      pendingAnswers.set(seq, { resolve, reject })
     )
     sendToBridge(
       'endpoint' in change
@@ -268,6 +273,17 @@ export const bridgeService = {
         : { type: 'push_subscribe', seq, ...change }
     )
     return saved
+  },
+
+  /** Sends a machine in standby the signal to wake up; resolves once it is out. */
+  wake: async (machine: string): Promise<void> => {
+    if (!isReady()) throw new Error('Bull is not connected to the bridge')
+    const seq = nextSeq++
+    const sent = new Promise<void>((resolve, reject) =>
+      pendingAnswers.set(seq, { resolve, reject })
+    )
+    sendToBridge({ type: 'wake', seq, machine })
+    return sent
   },
 
   onLine: async (listener: (line: string) => void): Promise<() => void> => {

@@ -2,13 +2,16 @@
 # register-bridge-task.ps1 calls it. Works with Windows PowerShell 5.1. Output goes to
 # %USERPROFILE%\.nexron-chat\bridge.log.
 # Usage: powershell -File start-bridge.ps1 -Origin https://<BULL_HOST> [-Port 3060] [-Machines a,b]
+#        [-Wake a=AA-BB-CC-DD-EE-FF]
 param(
   [Parameter(Mandatory = $true)][string]$Origin,
   [int]$Port = 3060,
   # ssh aliases of other machines the phone may reach (stage 3), `alias:macos` or `alias:linux`
   # for a system other than the one in machines.json (else Windows); `*` adds every machine
   # of Bull's own list and follows it; empty: only this one
-  [string]$Machines = ''
+  [string]$Machines = '',
+  # `machine=mac` of each machine the phone may wake from standby; it must be in this network
+  [string]$Wake = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -17,6 +20,7 @@ $log = Join-Path $env:USERPROFILE '.nexron-chat\bridge.log'
 $env:BULL_BRIDGE_ORIGINS = $Origin
 $env:BULL_BRIDGE_PORT = "$Port"
 $env:BULL_BRIDGE_MACHINES = $Machines
+$env:BULL_BRIDGE_WAKE = $Wake
 
 Set-Location $bridge
 # Task Scheduler's "restart on failure" left a bridge that ended with an exit code down for a day

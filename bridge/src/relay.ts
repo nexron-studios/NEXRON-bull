@@ -33,6 +33,13 @@ export interface PushDesk {
   unsubscribe: (token: string, endpoint: string) => Promise<void>
 }
 
+export interface WakeDesk {
+  /** The machines it has an address for */
+  machines: ReadonlySet<string>
+  /** Sends the signal; rejects when it could not go out */
+  send: (machine: string) => Promise<void>
+}
+
 export interface BridgeOptions {
   /** Pages allowed to open the socket, as `https://host[:port]` */
   origins: ReadonlySet<string>
@@ -45,6 +52,8 @@ export interface BridgeOptions {
   spawnAgentd: (machine: Machine) => AgentdProcess
   /** Without it the bridge offers no push (`pushKey: null`). */
   push?: PushDesk
+  /** Without it no machine can be woken (`wakeable: []`). */
+  wake?: WakeDesk
   heartbeatMs?: number
   authTimeoutMs?: number
 }
@@ -110,8 +119,10 @@ export const parseClientMessage = (data: string): ClientMessage | null => {
   if (!isRecord(value)) return null
   if (value.type === 'auth' && typeof value.token === 'string')
     return { type: 'auth', token: value.token }
-  if (value.type !== 'request') return pushMessageOf(value)
   const { seq, machine, line } = value
+  if (value.type === 'wake')
+    return isSeq(seq) && typeof machine === 'string' ? { type: 'wake', seq, machine } : null
+  if (value.type !== 'request') return pushMessageOf(value)
   if (!isSeq(seq) || typeof line !== 'string') return null
   if (machine !== null && typeof machine !== 'string') return null
   // One request per line: a line break would smuggle a second one past this check.
@@ -181,6 +192,23 @@ const relay = (device: Device, seq: number, machine: Machine, line: string) => {
   send(device, { type: 'sent', seq, connection: connection.id })
 }
 
+/** The machines on the list right now that can be woken. */
+const wakeableOf = ({ machines, wake }: BridgeOptions): string[] =>
+  machines().filter((machine) => wake?.machines.has(machine))
+
+const wakeMachine = async (device: Device, seq: number, machine: string) => {
+  const { wake } = device.options
+  if (!wake || !wakeableOf(device.options).includes(machine))
+    return send(device, { type: 'failed', seq, message: `cannot wake ${machine}` })
+  try {
+    await wake.send(machine)
+    send(device, { type: 'waking', seq })
+  } catch (error) {
+    console.error(`bull-bridge: cannot wake ${machine}:`, error)
+    send(device, { type: 'failed', seq, message: `cannot wake ${machine}` })
+  }
+}
+
 const signIn = async (device: Device, token: string) => {
   let isKnown: boolean
   try {
@@ -196,7 +224,8 @@ const signIn = async (device: Device, token: string) => {
   device.token = token
   const pushKey = device.options.push?.publicKey ?? null
   const { host, machines } = device.options
-  send(device, { type: 'ready', host, machines: [...machines()], pushKey })
+  const wakeable = wakeableOf(device.options)
+  send(device, { type: 'ready', host, machines: [...machines()], wakeable, pushKey })
 }
 
 /** A device turns its pushes on or off; the answer says whether that is saved. */
@@ -228,6 +257,7 @@ const onMessage = (device: Device, data: RawData) => {
   }
   if (device.token === null) return close(device, 'unauthorized')
   if (message.type === 'request') return relay(device, message.seq, message.machine, message.line)
+  if (message.type === 'wake') return void wakeMachine(device, message.seq, message.machine)
   void changePush(device, device.token, message)
 }
 

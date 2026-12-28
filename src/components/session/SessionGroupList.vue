@@ -4,9 +4,11 @@ import {
   CircleAlert,
   Coffee,
   Inbox,
+  LoaderCircle,
   MessageSquareDashed,
   Play,
   Plus,
+  Power,
   RefreshCw,
   RotateCcw,
   SearchX,
@@ -25,6 +27,7 @@ import SessionListSkeleton from '@/components/session/SessionListSkeleton.vue'
 import SessionRow from '@/components/session/SessionRow.vue'
 import SessionWaitingElsewhere from '@/components/session/SessionWaitingElsewhere.vue'
 import type { Machine } from '@/api/services/agentd.service'
+import { useMachineWake } from '@/composables/useMachineWake'
 import { useRenderBatches } from '@/composables/useRenderBatches'
 import { useScrollEdges } from '@/composables/useScrollEdges'
 import { useStaggerEntrance } from '@/composables/useStaggerEntrance'
@@ -141,6 +144,11 @@ const failureTitle = computed(() =>
     ? t('sidebar.offline_title', { machine: machineLabel })
     : t('sidebar.list_failed_title', { machine: machineLabel })
 )
+const { canWake, isWaking, hint: wakeHint, wake } = useMachineWake(() => machine)
+const isWakeOffered = computed(() => isUnreachable && canWake.value)
+const failureHint = computed(() =>
+  isWakeOffered.value ? wakeHint.value : t('sidebar.offline_hint')
+)
 const retryLabel = computed(() => (isUnreachable ? t('sidebar.retry') : t('usage.retry')))
 // On a phone the list is the whole screen; its whole-list empty states get the large tile.
 const emptySize = computed(() => (isPhone.value ? 'md' : 'sm'))
@@ -202,7 +210,21 @@ watch(
     >
       <component :is="failureIcon" class="size-3.5 shrink-0" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">{{ failureTitle }}</span>
+      <!-- Waking also connects again, so the narrow line needs only this one button. -->
       <Button
+        v-if="isWakeOffered"
+        variant="ghost"
+        size="xs"
+        class="shrink-0 pointer-coarse:h-9"
+        :disabled="isWaking"
+        @click="wake"
+      >
+        <LoaderCircle v-if="isWaking" class="animate-spin" aria-hidden="true" />
+        <Power v-else aria-hidden="true" />
+        {{ t(isWaking ? 'sidebar.wake.waking' : 'sidebar.wake.action') }}
+      </Button>
+      <Button
+        v-else
         variant="ghost"
         size="xs"
         class="shrink-0 pointer-coarse:h-9"
@@ -236,11 +258,27 @@ watch(
           :data-switch-part="`failed-${machineLabel}`"
           :icon="failureIcon"
           :title="failureTitle"
-          :hint="t('sidebar.offline_hint')"
+          :hint="failureHint"
           :size="emptySize"
           :class="EMPTY_ENTER"
         >
-          <Button variant="outline" size="sm" :disabled="isFetching" @click="emit('retry')">
+          <Button
+            v-if="isWakeOffered"
+            class="pointer-coarse:h-11"
+            :disabled="isWaking"
+            @click="wake"
+          >
+            <LoaderCircle v-if="isWaking" class="animate-spin" aria-hidden="true" />
+            <Power v-else aria-hidden="true" />
+            {{ t(isWaking ? 'sidebar.wake.waking' : 'sidebar.wake.action') }}
+          </Button>
+          <Button
+            v-if="!isWaking"
+            variant="outline"
+            size="sm"
+            :disabled="isFetching"
+            @click="emit('retry')"
+          >
             <RefreshCw :class="{ 'animate-spin': isFetching }" aria-hidden="true" />
             {{ retryLabel }}
           </Button>

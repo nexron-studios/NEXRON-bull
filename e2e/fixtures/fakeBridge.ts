@@ -59,7 +59,14 @@ export const test = base.extend<{
         socket.onMessage((raw) => {
           const message = JSON.parse(String(raw)) as ClientMessage
           if (message.type === 'auth')
-            return send({ type: 'ready', host: 'e2e', machines, pushKey: null })
+            return send({
+              type: 'ready',
+              host: 'e2e',
+              machines,
+              wakeable: machines.filter((machine) => machine === OFFLINE_MACHINE),
+              pushKey: null
+            })
+          if (message.type === 'wake') return send({ type: 'waking', seq: message.seq })
           if (message.type !== 'request') return
           if (message.machine === OFFLINE_MACHINE) {
             send({ type: 'sent', seq: message.seq, connection: OFFLINE_CONNECTION })

@@ -7,6 +7,7 @@ describe('parseBridgeMessage', () => {
       type: 'ready',
       host: 'NEXRON-SERVER',
       machines: ['as-pc'],
+      wakeable: ['as-pc'],
       pushKey: 'k'
     })
 
@@ -14,6 +15,7 @@ describe('parseBridgeMessage', () => {
       type: 'ready',
       host: 'NEXRON-SERVER',
       machines: ['as-pc'],
+      wakeable: ['as-pc'],
       pushKey: 'k'
     })
   })
@@ -25,6 +27,7 @@ describe('parseBridgeMessage', () => {
       type: 'ready',
       host: '',
       machines: [],
+      wakeable: [],
       pushKey: null
     })
   })

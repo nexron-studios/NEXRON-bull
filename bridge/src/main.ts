@@ -12,6 +12,7 @@ import { loadVapidKeys, openPushStore, webPushSender, type PushStore } from './p
 import { payloadOf } from './pushText.ts'
 import { createBridge, type Machine, type PushDesk } from './relay.ts'
 import { createToken, isKnownToken, loadTokenHashes, tokenHashOf } from './tokens.ts'
+import { sendWake } from './wake.ts'
 import { watchMachine, type TabNotice } from './watch.ts'
 
 /** Caddy sits in front; the bridge itself is never reachable from outside this machine. */
@@ -105,7 +106,15 @@ const serve = async () => {
     host: hostname().split('.')[0],
     machines: () => [...readMachines().keys()],
     spawnAgentd: devices.spawnAgentd,
-    push: push.desk
+    push: push.desk,
+    wake: {
+      machines: new Set(config.wakeMacs.keys()),
+      send: async (machine) => {
+        const mac = config.wakeMacs.get(machine)
+        if (!mac) throw new Error(`no address for ${machine}`)
+        await sendWake(mac)
+      }
+    }
   })
   watchFile(config.appMachinesFile, { interval: MACHINES_POLL_MS }, () => {
     push.followMachines()

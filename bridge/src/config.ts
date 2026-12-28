@@ -18,6 +18,7 @@ const ALL_APP_MACHINES = '*'
 const APP_HOST = /^(?!-)[\p{L}\p{N}.\-_:[\]%]+$/u
 const APP_USER = /^(?!-)[\p{L}\p{N}._\-\\]+$/u
 const SSH_PORT = 22
+const MAC_ADDRESS = /^[\da-f]{2}([:-][\da-f]{2}){5}$/i
 const VAPID_FILE = 'bridge-vapid.json'
 const PUSH_FILE = 'bridge-push.json'
 /** The contact the push services see in the VAPID token: the project, no person's address. */
@@ -55,6 +56,8 @@ export interface BridgeConfig {
    * that list starts as the hosts of `~/.ssh/config`, which nobody picked for the phone.
    */
   hasAppMachines: boolean
+  /** The network card's address of each machine the phone may wake from standby */
+  wakeMacs: ReadonlyMap<string, string>
   appMachinesFile: string
   tokenFile: string
   /** The bridge's VAPID key pair, made on the first start */
@@ -191,6 +194,18 @@ export const machinesOf = (value: string | undefined): Map<string, MachineOs | n
   return machines
 }
 
+/** `machine=mac` per machine that may be woken, by the name the app shows. */
+export const wakeMacsOf = (value: string | undefined): Map<string, string> =>
+  new Map(
+    listOf(value).map((item) => {
+      const split = item.lastIndexOf('=')
+      const [machine, mac] = [item.slice(0, split), item.slice(split + 1)]
+      if (split < 1 || !MAC_ADDRESS.test(mac))
+        throw new Error(`BULL_BRIDGE_WAKE: "${item}" is not machine=AA-BB-CC-DD-EE-FF`)
+      return [machine, mac]
+    })
+  )
+
 export const tokenFileOf = (env: NodeJS.ProcessEnv): string =>
   env.BULL_BRIDGE_TOKENS ?? join(homedir(), APP_FOLDER, 'bridge-tokens')
 
@@ -208,6 +223,7 @@ export const configOf = (env: NodeJS.ProcessEnv): BridgeConfig => ({
   origins: originsOf(env.BULL_BRIDGE_ORIGINS),
   machines: machinesOf(env.BULL_BRIDGE_MACHINES),
   hasAppMachines: listOf(env.BULL_BRIDGE_MACHINES).includes(ALL_APP_MACHINES),
+  wakeMacs: wakeMacsOf(env.BULL_BRIDGE_WAKE),
   appMachinesFile: join(homedir(), APP_FOLDER, APP_MACHINES_FILE),
   tokenFile: tokenFileOf(env),
   vapidFile: env.BULL_BRIDGE_VAPID ?? join(homedir(), APP_FOLDER, VAPID_FILE),
