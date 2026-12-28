@@ -1805,7 +1805,8 @@ export default {
       claude_missing:
         'This @:computer has no Claude Code, which Bull dictates with. Install it and hold Space again.',
       spawn_failed: 'Claude Code for dictation does not start: {detail}',
-      not_ready: 'Claude Code for dictation did not get ready. {detail}',
+      not_ready:
+        'Dictation does not start. Open Claude Code once in the terminal, a question may be waiting for you there.',
       exited: 'Claude Code for dictation quit. Hold Space again.',
       not_listening:
         'Claude Code does not record. Dictation needs a Claude.ai account, and Bull must be allowed to use the microphone. {detail}',
