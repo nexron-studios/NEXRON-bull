@@ -45,6 +45,8 @@ use crate::rewind;
 use crate::subagents;
 use crate::title_flow::TitleRequest;
 use crate::titles::TitleStore;
+use crate::worktree::WorktreeError;
+use crate::worktree_flow;
 use crate::protocol::{Envelope, Event, HistoryParams, LimitPolicy, LimitState, Request, StartParams, TabInfo};
 
 /// What Claude reads as the answer to the approval `/clear` cut short.
@@ -81,6 +83,9 @@ pub enum DaemonError {
     NoTranscript(String),
     #[error("tab {tab} now runs another session than {expected}; nothing cleared")]
     SessionChanged { tab: String, expected: String },
+    /// The chat's folder is gone; the app gets it as `WorktreeRefused` and says it in its own words.
+    #[error(transparent)]
+    NoFolder(WorktreeError),
     #[error("home folder unknown")]
     NoHome,
     #[error("Claude in tab {0} did not stop")]
@@ -432,8 +437,10 @@ impl<W: Write + Send + 'static> Daemon<W> {
                 Ok(())
             }
         };
-        if let Err(err) = outcome {
-            self.emit(&Event::Error { id, tab, message: err.to_string() });
+        match outcome {
+            Ok(()) => {}
+            Err(DaemonError::NoFolder(err)) => self.emit(&worktree_flow::refusal(id, tab, &err)),
+            Err(err) => self.emit(&Event::Error { id, tab, message: err.to_string() }),
         }
     }
 
@@ -466,6 +473,9 @@ impl<W: Write + Send + 'static> Daemon<W> {
         }
         if let Some(plan) = params.worktree.take() {
             return self.start_in_worktree(id, params, plan);
+        }
+        if !params.cwd.is_dir() {
+            return Err(DaemonError::NoFolder(WorktreeError::NoFolder(params.cwd.to_string_lossy().into_owned())));
         }
         let (params, session_id) = session_to_start(params);
         // A chat moved as a new one picks its note up again until a turn went through.

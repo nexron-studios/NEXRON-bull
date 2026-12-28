@@ -110,6 +110,6 @@ impl<W: Write + Send + 'static> Daemon<W> {
     }
 }
 
-fn refusal(id: Option<u64>, tab: Option<String>, err: &WorktreeError) -> Event {
+pub(crate) fn refusal(id: Option<u64>, tab: Option<String>, err: &WorktreeError) -> Event {
     Event::WorktreeRefused { id, tab, kind: err.kind(), message: err.to_string() }
 }

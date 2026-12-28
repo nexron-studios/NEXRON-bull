@@ -162,6 +162,24 @@ describe('useChatStore: a chat in its own worktree', () => {
     expect(useDraftStore().draftOf(tab.id).text).toBe('Kalender')
   })
 
+  it('should send the user to a new chat when the folder itself is gone', () => {
+    const { chat, tab } = openWorktreeChat()
+    chat.send(tab.id, 'Test', [])
+
+    emit({
+      type: 'worktree_refused',
+      id: null,
+      tab: tab.id,
+      kind: 'no_folder',
+      message: 'folder C:\\gone not found'
+    })
+
+    expect(chat.tabs[0].notice).toBe(
+      'Den Ordner dieses Chats gibt es auf dem Rechner nicht mehr. Starte einen neuen Chat in einem anderen Ordner.'
+    )
+    expect(useDraftStore().draftOf(tab.id).text).toBe('Test')
+  })
+
   it('should ask for a first message before Claude is needed', async () => {
     const { chat, tab } = openWorktreeChat()
 

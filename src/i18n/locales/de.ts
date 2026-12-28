@@ -55,6 +55,8 @@ export default {
       'Dein Standard-Konto {account} ist gerade leer. Bull hat eins mit Kontingent gewählt.',
     folder: 'Ordner',
     folder_hint: 'Voller Pfad, in dem Claude arbeiten soll.',
+    folder_gone:
+      'Den Ordner dieses Chats gibt es auf dem Rechner nicht mehr. Starte einen neuen Chat in einem anderen Ordner.',
     model: 'Modell',
     mode: 'Modus',
     account_default: 'Standard des Kontos',

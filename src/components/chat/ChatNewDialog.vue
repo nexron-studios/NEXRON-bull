@@ -83,7 +83,11 @@ const { canHaveWorktree, isWorktreeWanted, isWorktreePlanned, isSettled } = useW
 )
 
 const folders = computed(() => [
-  ...new Set((recent.data.value ?? []).map((session) => session.cwd))
+  ...new Set(
+    (recent.data.value ?? [])
+      .filter((session) => !session.is_folder_gone)
+      .map((session) => session.cwd)
+  )
 ])
 const canStart = computed(
   () => !!profileDir.value && !!cwd.value.trim() && isSettled.value && isAccountSettled.value
