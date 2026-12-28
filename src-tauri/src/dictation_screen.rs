@@ -1,6 +1,6 @@
 //! Reads the screen of the hidden Claude Code that Bull dictates through (see `dictation.rs`):
 //! its prompt box, what the voice footer says, and the folder-trust dialog. Everything here is
-//! how Claude Code 2.1.332 draws its TUI, found by driving it in a PTY; a redesign of that TUI
+//! how Claude Code 2.1.358 draws its TUI, found by driving it in a PTY; a redesign of that TUI
 //! breaks this file first.
 //!
 //! The prompt box is the last pair of rows drawn only with `─`, the input between them starts
@@ -287,7 +287,7 @@ mod tests {
     fn screen(notice: &str, input: &[&str], footer: &str) -> vt100::Parser {
         let mut parser = vt100::Parser::new(ROWS.try_into().unwrap(), COLS.try_into().unwrap(), 0);
         let mut lines = vec![
-            " ▐▛███▛█   Claude Code v2.1.332".to_string(),
+            " ▐▛███▛█   Claude Code v2.1.358".to_string(),
             notice.to_string(),
             rule(),
         ];

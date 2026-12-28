@@ -37,6 +37,9 @@ const LISTEN_TIMEOUT: Duration = Duration::from_secs(3);
 /// often as at the 30 ms pace before. Listening shows at most two keys later.
 const KEYS_PER_LOOK: u32 = 3;
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
+/// A drawn screen without the prompt box, unchanged this long: Claude asks something nobody can
+/// answer here. The box normally comes with the first screen.
+const STUCK_AFTER: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_millis(20);
 /// Time for the trust dialog to redraw after a key, so one key is never sent twice.
 const TRUST_KEY_PAUSE: Duration = Duration::from_millis(500);
@@ -368,11 +371,35 @@ impl Inner {
     /// The running Claude, or a new one when there is none or it runs for another voice.
     /// The caller holds `op`.
     fn ready_claude(&self, voice: &Voice) -> Result<Arc<HiddenClaude>, DictationError> {
+        self.ready_claude_from(voice, || HiddenClaude::spawn(voice))
+    }
+
+    /// A Claude stuck on a question is replaced once: after an update it may ask something in
+    /// place of the prompt box (2.1.358: the auto-compact window), and only at one start.
+    fn ready_claude_from(
+        &self,
+        voice: &Voice,
+        spawn: impl Fn() -> Result<HiddenClaude, DictationError>,
+    ) -> Result<Arc<HiddenClaude>, DictationError> {
+        match self.try_ready_claude(voice, &spawn) {
+            Err(DictationError::NotReady(screen)) if !screen.is_empty() => {
+                eprintln!("dictation: Claude is stuck, starting another one: {screen}");
+                self.try_ready_claude(voice, &spawn)
+            }
+            result => result,
+        }
+    }
+
+    fn try_ready_claude(
+        &self,
+        voice: &Voice,
+        spawn: impl Fn() -> Result<HiddenClaude, DictationError>,
+    ) -> Result<Arc<HiddenClaude>, DictationError> {
         let running = self.current().filter(|claude| claude.voice == *voice);
         let claude = match running {
             Some(claude) => claude,
             None => {
-                let claude = Arc::new(HiddenClaude::spawn(voice)?);
+                let claude = Arc::new(spawn()?);
                 self.adopt(Arc::clone(&claude))?;
                 claude
             }
@@ -442,6 +469,8 @@ fn prompt_of(claude: &HiddenClaude) -> Option<Prompt> {
 /// the only Enter this Claude ever gets; once.
 fn wait_ready(claude: &HiddenClaude) -> Result<(), DictationError> {
     let deadline = Instant::now() + READY_TIMEOUT;
+    let mut unknown = String::new();
+    let mut unknown_since = Instant::now();
     let mut has_trusted = false;
     loop {
         if !claude.is_alive() {
@@ -458,10 +487,16 @@ fn wait_ready(claude: &HiddenClaude) -> Result<(), DictationError> {
                 has_trusted = true;
             }
             ScreenView::Trust(_) => {}
-            ScreenView::Unknown { text } if Instant::now() >= deadline => {
-                return Err(DictationError::NotReady(text));
+            ScreenView::Unknown { text } => {
+                if text != unknown {
+                    unknown = text;
+                    unknown_since = Instant::now();
+                }
+                let is_stuck = !unknown.is_empty() && unknown_since.elapsed() >= STUCK_AFTER;
+                if is_stuck || Instant::now() >= deadline {
+                    return Err(DictationError::NotReady(unknown));
+                }
             }
-            ScreenView::Unknown { .. } => {}
         }
         if Instant::now() >= deadline {
             return Err(DictationError::NotReady(String::new()));
@@ -816,20 +851,47 @@ mod tests {
 
     /// A process in Claude's place that only waits, so the slot holds one that is alive.
     fn waiting_claude(voice: &Voice) -> Arc<HiddenClaude> {
-        let command = if cfg!(windows) {
+        Arc::new(HiddenClaude::spawn_command(voice, waiting_command("")).unwrap())
+    }
+
+    /// Shows `screen`, then waits.
+    fn waiting_command(screen: &str) -> CommandBuilder {
+        if cfg!(windows) {
             let mut command = CommandBuilder::new("cmd");
             command.args([
                 "/d".to_string(),
                 "/c".to_string(),
-                format!("ping -n {STAND_IN_SECS} 127.0.0.1 >nul"),
+                format!("echo.{screen}&ping -n {STAND_IN_SECS} 127.0.0.1 >nul"),
             ]);
             command
         } else {
-            let mut command = CommandBuilder::new("sleep");
-            command.arg(STAND_IN_SECS.to_string());
+            let mut command = CommandBuilder::new("sh");
+            command.args([
+                "-c".to_string(),
+                format!("echo '{screen}'; exec sleep {STAND_IN_SECS}"),
+            ]);
             command
-        };
-        Arc::new(HiddenClaude::spawn_command(voice, command).unwrap())
+        }
+    }
+
+    #[test]
+    fn a_claude_stuck_on_a_question_is_replaced_once_and_soon() {
+        let host = DictationHost::new(|_| {});
+        let voice = voice_of("de", None);
+        let starts = std::cell::Cell::new(0);
+        let started = Instant::now();
+
+        let result = host.inner.ready_claude_from(&voice, || {
+            starts.set(starts.get() + 1);
+            HiddenClaude::spawn_command(&voice, waiting_command("Lower the window?"))
+        });
+
+        assert!(
+            matches!(&result, Err(DictationError::NotReady(screen)) if screen.contains("Lower the window?"))
+        );
+        assert_eq!(starts.get(), 2);
+        assert!(started.elapsed() < READY_TIMEOUT);
+        assert!(lock(&host.inner.claude).is_none());
     }
 
     #[test]

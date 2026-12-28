@@ -1846,7 +1846,8 @@ export default {
       claude_missing:
         'Auf diesem @:computer fehlt Claude Code, mit dem Bull diktiert. Installier es und halt die Leertaste noch einmal.',
       spawn_failed: 'Claude Code für das Diktat startet nicht: {detail}',
-      not_ready: 'Claude Code für das Diktat wurde nicht bereit. {detail}',
+      not_ready:
+        'Das Diktat startet nicht. Öffne Claude Code einmal im Terminal, vielleicht wartet dort eine Frage auf dich.',
       exited: 'Claude Code für das Diktat hat sich beendet. Halt die Leertaste noch einmal.',
       not_listening:
         'Claude Code nimmt nicht auf. Diktieren braucht ein Claude.ai-Konto, und Bull muss das Mikrofon benutzen dürfen. {detail}',
