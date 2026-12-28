@@ -68,6 +68,20 @@ describe('bridgeService', () => {
     FakeSocket.last = null
   })
 
+  it('should resolve a wake once the signal is out and reject one that failed', async () => {
+    const { service, socket } = await signedIn()
+
+    const sent = service.wake('main-pc')
+    const { seq } = socket.sent.at(-1) as { seq: number }
+    expect(socket.sent.at(-1)).toEqual({ type: 'wake', seq, machine: 'main-pc' })
+    socket.receive({ type: 'waking', seq })
+    await expect(sent).resolves.toBeUndefined()
+
+    const refused = service.wake('main-pc')
+    socket.receive({ type: 'failed', seq: seq + 1, message: 'cannot wake main-pc' })
+    await expect(refused).rejects.toThrow('cannot wake main-pc')
+  })
+
   it('should name the bridge machine as the bridge tells it', async () => {
     const { service } = await signedIn()
 

@@ -10,6 +10,7 @@ import {
   machinesOf,
   sshMachineReader,
   sshMachinesOf,
+  wakeMacsOf,
   type AppMachine,
   type MachineOs
 } from '../config.ts'
@@ -30,6 +31,20 @@ const remoteLineOf = (listed: MachineOs | null, appMachines: AppMachine[] = []) 
   sshMachinesOf({ machines: new Map([['box', listed]]), hasAppMachines: false }, appMachines)
     .get('box')
     ?.at(-1)
+
+describe('wakeMacsOf', () => {
+  it('should read the address of each machine and refuse a broken one', () => {
+    assert.deepEqual(
+      [...wakeMacsOf('pc=02-00-00-AA-BB-CC, nas=02:00:00:aa:bb:cd')],
+      [
+        ['pc', '02-00-00-AA-BB-CC'],
+        ['nas', '02:00:00:aa:bb:cd']
+      ]
+    )
+    assert.throws(() => wakeMacsOf('pc=02-00-00'), /BULL_BRIDGE_WAKE/)
+    assert.throws(() => wakeMacsOf('02-00-00-AA-BB-CC'), /BULL_BRIDGE_WAKE/)
+  })
+})
 
 describe('agentdCommandOf', () => {
   it('should start the local agentd connect for the bridge machine', () => {

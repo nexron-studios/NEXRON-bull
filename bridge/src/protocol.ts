@@ -57,7 +57,8 @@ export interface PushPayload {
 
 /**
  * From the device: its token first, then protocol lines for agentd on a machine, and whether it
- * wants pushes. The bridge answers a push message with `push_saved` or `failed` under its `seq`.
+ * wants pushes, or a machine to wake up. The bridge answers a push message with `push_saved` and a
+ * wake with `waking`, or either with `failed`, under its `seq`.
  */
 export type ClientMessage =
   | { type: 'auth'; token: string }
@@ -71,6 +72,7 @@ export type ClientMessage =
       reasons: NoticeReason[]
     }
   | { type: 'push_unsubscribe'; seq: number; endpoint: string }
+  | { type: 'wake'; seq: number; machine: string }
 
 /**
  * From the bridge. Connection ids stay unique across bridge restarts, so the app may remember an
@@ -79,10 +81,13 @@ export type ClientMessage =
 export type BridgeMessage =
   /**
    * `host`: the name of the bridge's own machine, the one a request without `machine` reaches.
+   * `wakeable`: those of `machines` the bridge can wake from standby.
    * `pushKey`: the bridge's public VAPID key a push subscription needs; `null` without push.
    */
-  | { type: 'ready'; host: string; machines: string[]; pushKey: string | null }
+  | { type: 'ready'; host: string; machines: string[]; wakeable: string[]; pushKey: string | null }
   | { type: 'push_saved'; seq: number }
+  /** The signal is out; whether the machine wakes up only shows once it answers */
+  | { type: 'waking'; seq: number }
   | { type: 'sent'; seq: number; connection: number }
   | { type: 'failed'; seq: number; message: string }
   | { type: 'event'; line: string }

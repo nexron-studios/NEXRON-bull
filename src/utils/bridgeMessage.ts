@@ -20,7 +20,7 @@ export const parseBridgeMessage = (data: string): BridgeMessage | null => {
     return null
   }
   if (!isRecord(value)) return null
-  const { type, seq, connection, machine, machines, message, line, pushKey, host } = value
+  const { type, seq, connection, machine, machines, message, line, pushKey, host, wakeable } = value
   // A bridge from before push sends no key; it then offers none.
   if (type === 'ready' && Array.isArray(machines) && machines.every((m) => typeof m === 'string'))
     return {
@@ -28,9 +28,11 @@ export const parseBridgeMessage = (data: string): BridgeMessage | null => {
       // A bridge from before sends no name; the device then keeps its own word for the machine.
       host: typeof host === 'string' ? host : '',
       machines,
+      // A bridge from before cannot wake any.
+      wakeable: Array.isArray(wakeable) ? wakeable.filter((m) => typeof m === 'string') : [],
       pushKey: typeof pushKey === 'string' ? pushKey : null
     }
-  if (type === 'push_saved' && isCount(seq)) return { type, seq }
+  if ((type === 'push_saved' || type === 'waking') && isCount(seq)) return { type, seq }
   if (type === 'sent' && isCount(seq) && isCount(connection)) return { type, seq, connection }
   if (type === 'failed' && isCount(seq) && typeof message === 'string')
     return { type, seq, message }

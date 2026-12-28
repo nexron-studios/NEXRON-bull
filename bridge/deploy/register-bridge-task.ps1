@@ -4,11 +4,13 @@
 # Usage: powershell -File register-bridge-task.ps1 -Origin https://<BULL_HOST>
 #        ... -Machines 'main-pc:windows,*' for other machines too (see start-bridge.ps1); quoted, or
 #        PowerShell makes two arguments of it
+#        ... -Wake 'main-pc=AA-BB-CC-DD-EE-FF' for machines the phone may wake from standby
 #        powershell -File register-bridge-task.ps1 -Remove
 param(
   [string]$Origin,
   [int]$Port = 3060,
   [string]$Machines = '',
+  [string]$Wake = '',
   [switch]$Remove
 )
 $ErrorActionPreference = 'Stop'
@@ -34,6 +36,7 @@ if (-not $Origin) { throw 'Name the page that serves Bull: -Origin https://<BULL
 $script = Join-Path $PSScriptRoot 'start-bridge.ps1'
 $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Origin $Origin -Port $Port"
 if ($Machines) { $arguments += " -Machines $Machines" }
+if ($Wake) { $arguments += " -Wake $Wake" }
 
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
 $trigger = New-ScheduledTaskTrigger -AtStartup

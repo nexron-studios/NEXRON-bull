@@ -453,6 +453,16 @@ export default {
     list_failed_title: 'List from {machine} not loaded',
     offline_hint: 'The list did not arrive. Running tabs there keep working.',
     retry: 'Reconnect',
+    wake: {
+      action: 'Wake up',
+      waking: 'Waking up …',
+      hint: {
+        asleep: 'If it is asleep, you can wake it from here.',
+        waking: 'The signal is out. Bull connects as soon as the computer answers.',
+        no_answer: 'It does not answer. Waking works from standby only, not when it is off.',
+        failed: 'The signal did not go out. Try again.'
+      }
+    },
     group_empty: {
       needs: {
         title: 'Nothing is waiting for you',

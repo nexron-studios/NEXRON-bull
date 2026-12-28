@@ -46,13 +46,20 @@ const push: PushDesk = {
   unsubscribe: async (...args) => void pushCalls.push(['unsubscribe', ...args])
 }
 
+const woken: string[] = []
+
 const server = createBridge({
   origins: new Set([ORIGIN]),
   isAuthorized: async (token) => token === TOKEN,
   host: 'server-box',
   machines: () => ['other-box'],
   spawnAgentd: spawnFake,
-  push
+  push,
+  // `gone-box` has an address but left the machine list.
+  wake: {
+    machines: new Set(['other-box', 'gone-box']),
+    send: async (machine) => void woken.push(machine)
+  }
 })
 let url = ''
 
@@ -227,6 +234,7 @@ describe('who gets in', () => {
       type: 'ready',
       host: 'server-box',
       machines: ['other-box'],
+      wakeable: ['other-box'],
       pushKey: PUSH_KEY
     })
     device.socket.close()
@@ -235,6 +243,25 @@ describe('who gets in', () => {
   it('should close with 4401 for a push subscription before the token', async () => {
     const device = await open()
     device.send({ type: 'push_unsubscribe', seq: 1, endpoint: SUBSCRIPTION.endpoint })
+    assert.equal(await device.closed, 4401)
+  })
+})
+
+describe('waking a machine', () => {
+  it('should send the signal only to a machine on the list', async () => {
+    const device = await signedIn()
+    device.send({ type: 'wake', seq: 7, machine: 'other-box' })
+    assert.deepEqual(await device.next('waking'), { type: 'waking', seq: 7 })
+
+    device.send({ type: 'wake', seq: 8, machine: 'gone-box' })
+    assert.equal((await device.next('failed')).seq, 8)
+    assert.deepEqual(woken, ['other-box'])
+    device.socket.close()
+  })
+
+  it('should wake nothing before the token', async () => {
+    const device = await open()
+    device.send({ type: 'wake', seq: 1, machine: 'other-box' })
     assert.equal(await device.closed, 4401)
   })
 })
@@ -278,6 +305,7 @@ describe('a device that breaks the protocol', () => {
         type: 'ready',
         host: 'server-box',
         machines: ['other-box'],
+        wakeable: ['other-box'],
         pushKey: PUSH_KEY
       })
       next.socket.close()

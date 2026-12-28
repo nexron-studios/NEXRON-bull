@@ -164,6 +164,12 @@ reaches the phone when it next opens Bull, one removed there is cut off within s
 a restart. Without the `*` that list stays off the phone, because it starts with the hosts of
 `~/.ssh/config`. A machine named in both stays as `-Machines` has it.
 
+`-Wake 'main-pc=AA-BB-CC-DD-EE-FF'` (`BULL_BRIDGE_WAKE`) lets the phone wake a machine from standby:
+an unreachable one then shows "Wake up", and the bridge sends a Wake-on-LAN packet into its own local
+networks. The machine needs Wake-on-LAN switched on and must sleep, not be shut down. Windows sends a
+machine woken this way back to sleep by itself when nobody uses it and no Claude works there; the
+hidden power setting "System unattended sleep timeout" says after how long (2 minutes unless changed).
+
 The token hashes live in `%USERPROFILE%\.nexron-chat\bridge-tokens`; deleting a line locks that
 device out. `bridge/deploy/Caddyfile.bull.template` is the proxy block (tailnet only), and
 `npm run build` puts the app into `dist/`. To try it locally, run a bridge on a side port and let

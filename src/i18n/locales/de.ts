@@ -458,6 +458,16 @@ export default {
     list_failed_title: 'Liste von {machine} nicht geladen',
     offline_hint: 'Die Liste kam nicht an. Laufende Tabs dort arbeiten weiter.',
     retry: 'Neu verbinden',
+    wake: {
+      action: 'Aufwecken',
+      waking: 'Wird geweckt …',
+      hint: {
+        asleep: 'Schläft er gerade, kannst du ihn von hier aufwecken.',
+        waking: 'Das Signal ist raus. Bull verbindet sich, sobald der Rechner antwortet.',
+        no_answer: 'Er antwortet nicht. Aufwecken geht nur aus dem Standby, nicht wenn er aus ist.',
+        failed: 'Das Signal ging nicht raus. Versuch es noch einmal.'
+      }
+    },
     group_empty: {
       needs: {
         title: 'Nichts wartet auf dich',

@@ -46,7 +46,9 @@ Plan and decisions: Obsidian vault, `Projects/NEXRON/Chat/NEXRON Chat.md` and
   `bridge/src/protocol.ts` is shared as `@bridge/protocol`). What only the app window can do
   asks `isDesktopApp()` in `src/lib/platform.ts`. The bridge
   checks `Origin` and a device token (first message), runs one `agentd connect` per device and
-  machine and kills it when the socket goes. Other machines are `BULL_BRIDGE_MACHINES` (ssh
+  machine and kills it when the socket goes. It wakes a machine in standby (`wake`, Wake-on-LAN,
+  `bridge/src/wake.ts`) it was given the MAC of (`BULL_BRIDGE_WAKE`); the app offers that on an
+  unreachable machine (`useMachineWake`). Other machines are `BULL_BRIDGE_MACHINES` (ssh
   aliases, `alias:os` to name the system; `*` adds all of `machines.json` and follows it while
   running, `bridge/src/machines.ts`); without an os it takes the one in `machines.json`
   (by ssh host without a port, then by name; read at each connection), else Windows, and sends that system's line from `machine_os.rs`. Apps ask `tabs` (`running` only from an older agentd); the

@@ -1,3 +1,4 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
@@ -60,7 +61,7 @@ const mountList = (rows: SessionRow[], props: Record<string, unknown> = {}) =>
       ...props
     },
     global: {
-      plugins: [i18n, createPinia()],
+      plugins: [i18n, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }]],
       stubs: { SessionRow: true, SessionGroupHeader: true }
     }
   })
