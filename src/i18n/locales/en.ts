@@ -54,6 +54,8 @@ export default {
       'Your default account {account} is empty right now. Bull picked one with quota left.',
     folder: 'Folder',
     folder_hint: 'Full path Claude should work in.',
+    folder_gone:
+      'This chat’s folder no longer exists on that computer. Start a new chat in another folder.',
     model: 'Model',
     mode: 'Mode',
     account_default: "Account's default",

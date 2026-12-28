@@ -199,6 +199,8 @@ export interface SessionSummaryProps {
   profile: string
   account: string
   cwd: string
+  /** Deleted since, so no chat can start there; missing from an older agentd */
+  is_folder_gone?: boolean
   title: string
   modified_ms: number
 }
@@ -376,7 +378,10 @@ export type AgentdEvent =
       worktree_root?: string | null
       is_submodule?: boolean
     }
-  /** A worktree was not made (`tab` set: its Claude did not start), merged or removed */
+  /**
+   * A worktree was not made (`tab` set: its Claude did not start), merged or removed; also the
+   * answer to any start in a folder that is gone (`no_folder`).
+   */
   | {
       type: 'worktree_refused'
       id: number | null

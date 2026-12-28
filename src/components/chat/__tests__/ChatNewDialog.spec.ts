@@ -118,6 +118,22 @@ describe('ChatNewDialog', () => {
     expect(folder()).toBe('C:\\dev')
   })
 
+  it('should not suggest a folder that is gone', async () => {
+    answerRecent(() =>
+      Promise.resolve({
+        sessions: [
+          { session_id: 's1', cwd: 'C:\\Temp\\job', is_folder_gone: true },
+          { session_id: 's2', cwd: 'C:\\dev', is_folder_gone: false }
+        ]
+      })
+    )
+    const wrapper = mountDialog()
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('#folder').element.value).toBe('C:\\dev')
+    expect(wrapper.findAll('#recent-folders option')).toHaveLength(1)
+  })
+
   it('should switch to the account with quota once the default turns out to be empty', async () => {
     const accounts = [accountOf('gmail', 100), accountOf('office', 30)]
     let answerQuota = (_answer: unknown) => {}

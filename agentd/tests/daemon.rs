@@ -332,6 +332,16 @@ fn start_tab(agentd: &mut Agentd, id: u64, tab: &str, profile: &PathBuf, cwd: &P
 }
 
 #[test]
+fn refuses_to_start_in_a_folder_that_is_gone() {
+    let mut agentd = Agentd::spawn();
+    let cwd = temp_dir("gone-cwd");
+    std::fs::remove_dir_all(&cwd).unwrap();
+    agentd.send(json!({ "op": "start", "tab": "t1", "cwd": cwd, "profile": null, "resume": null, "model": null, "permission_mode": null }));
+    let refused = agentd.expect(|e| e["tab"] == "t1");
+    assert_eq!((&refused["type"], &refused["kind"]), (&json!("worktree_refused"), &json!("no_folder")));
+}
+
+#[test]
 fn clears_only_the_session_the_app_still_shows() {
     let mut agentd = Agentd::spawn();
     let (profile, cwd) = (temp_dir("clear-profile"), temp_dir("clear-cwd"));

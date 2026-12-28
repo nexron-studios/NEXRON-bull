@@ -37,6 +37,8 @@ pub struct SessionSummary {
     pub profile: PathBuf,
     pub account: String,
     pub cwd: String,
+    /// The folder was deleted since, e.g. a removed worktree; no chat can start there.
+    pub is_folder_gone: bool,
     pub title: String,
     pub modified_ms: u64,
 }
@@ -115,8 +117,9 @@ fn summary(profile: &Profile, path: &Path, modified_ms: u64) -> Option<SessionSu
     let (head, tail) = head_and_tail(path)?;
     let lines = || head.lines().chain(tail.lines()).filter_map(|line| serde_json::from_str::<Value>(line).ok());
     let cwd = lines().find_map(|v| v["cwd"].as_str().map(str::to_string))?;
+    let is_folder_gone = !Path::new(&cwd).is_dir();
     let title = title_in(lines).or_else(|| first_long_prompt(path)).unwrap_or_default();
-    Some(SessionSummary { session_id, profile: profile.dir.clone(), account: profile.label.clone(), cwd, title, modified_ms })
+    Some(SessionSummary { session_id, profile: profile.dir.clone(), account: profile.label.clone(), cwd, is_folder_gone, title, modified_ms })
 }
 
 /// Claude's newest title for the session, else its first prompt; as the recent list shows it.
@@ -216,6 +219,19 @@ mod tests {
         sessions.sort_by(|a, b| a.session_id.cmp(&b.session_id));
         let rows: Vec<_> = sessions.iter().map(|s| (s.session_id.as_str(), s.title.as_str(), s.cwd.as_str())).collect();
         assert_eq!(rows, vec![("titled", "Login-Bug", "C:\\work"), ("untitled", "Bitte baue den Export", "C:\\work")]);
+    }
+
+    #[test]
+    fn marks_a_session_whose_folder_is_gone() {
+        let home = temp_home("gone-folder");
+        let profile = Profile { label: "work".into(), dir: home.join(".claude-work"), email: None };
+        let user = |cwd: &Path| json!({ "type": "user", "uuid": "u1", "cwd": cwd, "message": { "role": "user", "content": "Hallo" } });
+        write_session(&profile.dir, "gone", &[user(&home.join("deleted"))]);
+        write_session(&profile.dir, "here", &[user(&home)]);
+
+        let mut rows: Vec<_> = recent_sessions(&[profile], 10).into_iter().map(|s| (s.session_id, s.is_folder_gone)).collect();
+        rows.sort();
+        assert_eq!(rows, vec![("gone".to_string(), true), ("here".to_string(), false)]);
     }
 
     #[test]
