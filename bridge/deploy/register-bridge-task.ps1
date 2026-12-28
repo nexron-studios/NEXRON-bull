@@ -36,7 +36,8 @@ if (-not $Origin) { throw 'Name the page that serves Bull: -Origin https://<BULL
 $script = Join-Path $PSScriptRoot 'start-bridge.ps1'
 $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Origin $Origin -Port $Port"
 if ($Machines) { $arguments += " -Machines $Machines" }
-if ($Wake) { $arguments += " -Wake $Wake" }
+# Quoted, unlike the ssh aliases above: a machine name in the app may hold spaces.
+if ($Wake) { $arguments += " -Wake `"$Wake`"" }
 
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
 $trigger = New-ScheduledTaskTrigger -AtStartup
