@@ -7,9 +7,11 @@ import { copyText } from '@/lib/clipboard'
 import { imageBlocksOf, toDataUrl } from '@/utils/attachments'
 import { isHandoffNote, isSummaryRequest } from '@/utils/handoff'
 import { sentImageRefHighlightsOf } from '@/utils/imageRefs'
+import { switchedModelOf } from '@/utils/modelSwitch'
 import { textPiecesOf } from '@/utils/textPieces'
 import type { ToolResultBlock } from '@/utils/toolPairs'
 import type { TurnStats } from '@/utils/turnStats'
+import BrandClawdMark from '@/components/brand/BrandClawdMark.vue'
 import NchIconButton from '@/components/common/NchIconButton.vue'
 import ChatAgentMessage from '@/components/chat/ChatAgentMessage.vue'
 import ChatHandoffNote from '@/components/chat/ChatHandoffNote.vue'
@@ -18,6 +20,7 @@ import ChatImageGallery from '@/components/chat/ChatImageGallery.vue'
 import ChatImageLightbox from '@/components/chat/ChatImageLightbox.vue'
 import ChatLimitMovedCard from '@/components/chat/ChatLimitMovedCard.vue'
 import ChatMarkdown from '@/components/chat/ChatMarkdown.vue'
+import ChatMarkerLine from '@/components/chat/ChatMarkerLine.vue'
 import ChatShellBlock from '@/components/chat/ChatShellBlock.vue'
 import ChatTextPieces from '@/components/chat/ChatTextPieces.vue'
 import ChatToolCall from '@/components/chat/ChatToolCall.vue'
@@ -28,6 +31,7 @@ import { useCalloutTarget } from '@/composables/useCalloutTarget'
 import { toolCardIdOf } from '@/composables/useChatReveal'
 import { useImageRefFormat } from '@/composables/useImageRefFormat'
 import { useSentImages } from '@/composables/useSentImages'
+import { useModelNames } from '@/composables/useSessionSettings'
 import { useChatStore } from '@/stores/chat'
 
 // `stats`: the answer ends its turn; the line under it says what the turn took.
@@ -44,6 +48,7 @@ const {
 }>()
 
 const { t } = useI18n()
+const { modelNameOf } = useModelNames()
 const chat = useChatStore()
 const calloutTarget = useCalloutTarget()
 const imageRefFormat = useImageRefFormat()
@@ -93,6 +98,12 @@ const promptText = computed(() => (message.role === 'user' ? texts.value.join('\
 
 const copyReply = () => copyText(replyText.value)
 
+/** "Ab hier Opus 5.6" where a command switched the model, `null` for any other output. */
+const modelSwitchLabelOf = (output: string): string | null => {
+  const model = switchedModelOf(output)
+  return model && t('chat.model_switched', { model: modelNameOf(model) })
+}
+
 /** The output that belongs to the `!` command at `index`: the block right after it. */
 const shellOutputAt = (index: number) => {
   const next = message.blocks[index + 1]
@@ -116,15 +127,9 @@ const shellOutputAt = (index: number) => {
         :outcome="block.outcome"
         :text="block.text"
       />
-      <div
-        v-else-if="block.type === 'compacted'"
-        class="flex items-center gap-3 py-2 text-meta text-muted-foreground"
-      >
-        <span class="h-px flex-1 bg-border" aria-hidden="true" />
+      <ChatMarkerLine v-else-if="block.type === 'compacted'" :text="t('chat.compacted')">
         <Archive class="size-4" aria-hidden="true" />
-        {{ t('chat.compacted') }}
-        <span class="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      </ChatMarkerLine>
       <ChatLimitMovedCard
         v-else-if="block.type === 'account_moved'"
         :from="block.from"
@@ -142,15 +147,9 @@ const shellOutputAt = (index: number) => {
   >
     <template v-for="(block, index) in message.blocks" :key="index">
       <!-- Claude Code writes the interrupt as a user line; it reads as a marker like "compacted". -->
-      <div
-        v-if="block.type === 'interrupted'"
-        class="flex items-center gap-3 self-stretch py-2 text-meta text-muted-foreground"
-      >
-        <span class="h-px flex-1 bg-border" aria-hidden="true" />
+      <ChatMarkerLine v-if="block.type === 'interrupted'" :text="t('chat.interrupted')">
         <OctagonX class="size-4" aria-hidden="true" />
-        {{ t('chat.interrupted') }}
-        <span class="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      </ChatMarkerLine>
       <ChatHandoffNote
         v-else-if="block.type === 'text' && message.role === 'user' && isHandoffNote(block.text)"
         :text="block.text"
@@ -217,6 +216,12 @@ const shellOutputAt = (index: number) => {
       <pre
         v-else-if="block.type === 'shell_output' && message.blocks[index - 1]?.type !== 'shell'"
         class="w-full max-w-[72ch] self-stretch rounded-xl border border-act-outside/40 bg-card px-3 py-2 font-mono text-meta whitespace-pre-wrap text-muted-foreground">{{ block.stdout }}<span class="text-critical">{{ block.stderr }}</span></pre>
+      <ChatMarkerLine
+        v-else-if="block.type === 'command_output' && modelSwitchLabelOf(block.text)"
+        :text="modelSwitchLabelOf(block.text) ?? ''"
+      >
+        <BrandClawdMark :size="9" />
+      </ChatMarkerLine>
       <pre
         v-else-if="block.type === 'command_output'"
         class="max-w-[72ch] font-mono text-meta whitespace-pre-wrap text-muted-foreground"
