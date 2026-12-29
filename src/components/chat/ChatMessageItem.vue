@@ -163,7 +163,7 @@ const shellOutputAt = (index: number) => {
       </span>
       <div
         v-else-if="block.type === 'text' && message.role === 'user'"
-        class="max-w-[72ch] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-body break-words whitespace-pre-wrap"
+        class="max-w-[min(72ch,100%)] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-body break-words whitespace-pre-wrap"
       >
         <ChatTextPieces
           :pieces="promptPiecesOf(block.text)"
@@ -199,9 +199,9 @@ const shellOutputAt = (index: number) => {
       />
       <span
         v-else-if="block.type === 'command'"
-        class="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 font-mono text-small"
+        class="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-border px-3 py-1 font-mono text-small wrap-anywhere"
       >
-        <SquareSlash class="size-4 text-act-change" aria-hidden="true" />
+        <SquareSlash class="size-4 shrink-0 text-act-change" aria-hidden="true" />
         {{ block.name }} {{ block.args }}
       </span>
       <ChatShellBlock
@@ -224,7 +224,7 @@ const shellOutputAt = (index: number) => {
       </ChatMarkerLine>
       <pre
         v-else-if="block.type === 'command_output'"
-        class="max-w-[72ch] font-mono text-meta whitespace-pre-wrap text-muted-foreground"
+        class="max-w-[min(72ch,100%)] font-mono text-meta break-words whitespace-pre-wrap text-muted-foreground"
         >{{ block.text }}</pre>
     </template>
     <p v-if="isSteering" class="flex items-center gap-1.5 text-meta text-muted-foreground">
