@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import {
-  Archive,
-  ArrowLeftRight,
-  Copy,
-  CornerDownLeft,
-  Cpu,
-  OctagonX,
-  SquareSlash
-} from '@lucide/vue'
+import { Archive, ArrowLeftRight, Copy, CornerDownLeft, OctagonX, SquareSlash } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatMessage } from '@/types/agentd.type'
 import { copyText } from '@/lib/clipboard'
@@ -19,6 +11,7 @@ import { switchedModelOf } from '@/utils/modelSwitch'
 import { textPiecesOf } from '@/utils/textPieces'
 import type { ToolResultBlock } from '@/utils/toolPairs'
 import type { TurnStats } from '@/utils/turnStats'
+import BrandClawdMark from '@/components/brand/BrandClawdMark.vue'
 import NchIconButton from '@/components/common/NchIconButton.vue'
 import ChatAgentMessage from '@/components/chat/ChatAgentMessage.vue'
 import ChatHandoffNote from '@/components/chat/ChatHandoffNote.vue'
@@ -134,11 +127,9 @@ const shellOutputAt = (index: number) => {
         :outcome="block.outcome"
         :text="block.text"
       />
-      <ChatMarkerLine
-        v-else-if="block.type === 'compacted'"
-        :icon="Archive"
-        :text="t('chat.compacted')"
-      />
+      <ChatMarkerLine v-else-if="block.type === 'compacted'" :text="t('chat.compacted')">
+        <Archive class="size-4" aria-hidden="true" />
+      </ChatMarkerLine>
       <ChatLimitMovedCard
         v-else-if="block.type === 'account_moved'"
         :from="block.from"
@@ -156,11 +147,9 @@ const shellOutputAt = (index: number) => {
   >
     <template v-for="(block, index) in message.blocks" :key="index">
       <!-- Claude Code writes the interrupt as a user line; it reads as a marker like "compacted". -->
-      <ChatMarkerLine
-        v-if="block.type === 'interrupted'"
-        :icon="OctagonX"
-        :text="t('chat.interrupted')"
-      />
+      <ChatMarkerLine v-if="block.type === 'interrupted'" :text="t('chat.interrupted')">
+        <OctagonX class="size-4" aria-hidden="true" />
+      </ChatMarkerLine>
       <ChatHandoffNote
         v-else-if="block.type === 'text' && message.role === 'user' && isHandoffNote(block.text)"
         :text="block.text"
@@ -229,9 +218,10 @@ const shellOutputAt = (index: number) => {
         class="w-full max-w-[72ch] self-stretch rounded-xl border border-act-outside/40 bg-card px-3 py-2 font-mono text-meta whitespace-pre-wrap text-muted-foreground">{{ block.stdout }}<span class="text-critical">{{ block.stderr }}</span></pre>
       <ChatMarkerLine
         v-else-if="block.type === 'command_output' && modelSwitchLabelOf(block.text)"
-        :icon="Cpu"
         :text="modelSwitchLabelOf(block.text) ?? ''"
-      />
+      >
+        <BrandClawdMark :size="9" />
+      </ChatMarkerLine>
       <pre
         v-else-if="block.type === 'command_output'"
         class="max-w-[72ch] font-mono text-meta whitespace-pre-wrap text-muted-foreground"
