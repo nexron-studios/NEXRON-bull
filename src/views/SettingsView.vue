@@ -49,7 +49,7 @@ watch(section, () => page.value?.scrollTo({ top: 0 }))
 </script>
 
 <template>
-  <main ref="page" class="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+  <main ref="page" class="@container relative flex min-h-0 flex-1 flex-col overflow-y-auto">
     <template v-if="isPhone">
       <SettingsPhoneList v-if="!section" />
       <div v-else class="flex min-h-full shrink-0 flex-col">
@@ -72,11 +72,12 @@ watch(section, () => page.value?.scrollTo({ top: 0 }))
       </div>
     </template>
     <!-- Navigation and page are one composition, centred with a cap, so a wide window gets even
-         margins instead of a page hugging the left edge. The page is a container: its sections
-         pick their columns from the room they actually get, not from the window. -->
+         margins instead of a page hugging the left edge. Past about 1700 px of room the cap grows
+         with it, or the page shrinks to an island on a 4K screen. The page is a container: its
+         sections pick their columns from the room they actually get, not from the window. -->
     <div
       v-else-if="section"
-      class="mx-auto flex min-h-full w-full max-w-7xl shrink-0 gap-8 px-6 py-6 lg:gap-12 lg:px-10 lg:py-8"
+      class="mx-auto flex min-h-full w-full max-w-[clamp(80rem,75cqw,112rem)] shrink-0 gap-8 px-6 py-6 lg:gap-12 lg:px-10 lg:py-8"
     >
       <SettingsNav
         :current="section"

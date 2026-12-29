@@ -55,7 +55,9 @@ const openReleases = () => void openLink(BULL_RELEASES_URL).catch(handleError)
     :description="t('settings.updates.description')"
     :is-phone
   />
-  <div class="flex max-w-2xl flex-col gap-3 rounded-xl border border-border bg-card p-3 @3xl:p-4">
+  <div
+    class="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3 @3xl:p-4 @4xl:grid-cols-2 @4xl:gap-x-6"
+  >
     <div class="flex items-center gap-3">
       <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-muted">
         <BrandBullLogo :size="24" />
@@ -90,7 +92,7 @@ const openReleases = () => void openLink(BULL_RELEASES_URL).catch(handleError)
         {{ hasUpdate ? t('settings.updates.show') : t('settings.updates.check') }}
       </Button>
     </div>
-    <div class="border-t border-border pt-3">
+    <div class="border-t border-border pt-3 @4xl:border-t-0 @4xl:border-l @4xl:pt-0 @4xl:pl-6">
       <SettingsSwitchRow
         v-model="isAutomatic"
         :icon="RefreshCw"
@@ -98,7 +100,7 @@ const openReleases = () => void openLink(BULL_RELEASES_URL).catch(handleError)
         :hint="t('settings.updates.automatic_hint')"
       />
     </div>
-    <div class="-mx-1 -mb-1 border-t border-border pt-2">
+    <div class="-mx-1 -mb-1 border-t border-border pt-2 @4xl:col-span-2">
       <Button variant="ghost" size="sm" class="motion-press" @click="openReleases">
         <Globe data-icon="inline-start" aria-hidden="true" />
         {{ t('settings.updates.releases') }}
