@@ -96,6 +96,7 @@ export default {
       summary_request: 'Bull asks for a handoff before the account switch'
     },
     interrupted: 'Stopped',
+    model_switched: '{model} from here on',
     agent_report: 'Report from subagent “{name}”',
     agent_report_unnamed: 'Report from a subagent',
     agent_message: 'Message from agent “{name}”',

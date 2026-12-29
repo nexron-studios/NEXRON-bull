@@ -1,6 +1,7 @@
 import type { Block, ChatMessage } from '@/types/agentd.type'
 import { MS_PER_SECOND } from '@/utils/elapsed'
 import { sourcesOfCall, uniqueSources, type Source } from '@/utils/sources'
+import { withoutSwitchNoise } from '@/utils/modelSwitch'
 import { isPromptEcho } from '@/utils/pendingPrompts'
 import { isReadOnlyTool, isTaskTool } from '@/utils/toolKind'
 import { hookBlockOf } from '@/utils/toolOutput'
@@ -239,7 +240,7 @@ export const buildStream = (
     segment = []
   }
   const closeTurn = () => withStats(items, turnStart, turnStatsOf(turn, outputs))
-  for (const message of visibleMessages(messages)) {
+  for (const message of withoutSwitchNoise(visibleMessages(messages))) {
     if (message.role === 'assistant') {
       turn.push(message)
       segment.push(

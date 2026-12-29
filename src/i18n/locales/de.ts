@@ -97,6 +97,7 @@ export default {
       summary_request: 'Bull bittet um eine Übergabe für den Kontowechsel'
     },
     interrupted: 'Abgebrochen',
+    model_switched: 'Ab hier {model}',
     agent_report: 'Rückmeldung von Subagent „{name}“',
     agent_report_unnamed: 'Rückmeldung von einem Subagent',
     agent_message: 'Nachricht von Agent „{name}“',
