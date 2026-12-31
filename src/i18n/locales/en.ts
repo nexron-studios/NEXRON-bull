@@ -324,7 +324,7 @@ export default {
         '{account} is full, and no account this folder may use has room. Bull sends the messages at the reset, even with the window closed.',
       wait_undone: 'The chat is back on {account} and waits there for the reset.',
       wait_login:
-        'The login of {account} has expired. Log in again in Settings › Accounts and the chat goes on.',
+        'The login of {account} has expired. Log in again in the Bull app on a computer, under Settings › Accounts, and the chat goes on.',
       move_to: 'Move to {account}',
       move_once: 'Once on {account}',
       send_now: 'Send now',
@@ -332,7 +332,7 @@ export default {
       queue_images: '+{n} image | +{n} images',
       edit: 'Edit',
       remove: 'Do not send',
-      composer_placeholder: 'Another message joins the end of the queue …',
+      composer_placeholder: 'Joins the queue …',
       nudge_title: '{account}: {percent} % left, reset in {left} h',
       nudge_title_no_reset: '{account}: {percent} % left',
       nudge_text: 'Carry on on {candidate} after this turn? The chat keeps running until then.',
@@ -1747,6 +1747,8 @@ export default {
     open: 'Show context'
   },
   update: {
+    stale: 'There is a newer build. Unsent text is lost when it loads.',
+    stale_reload: 'Reload',
     found_title: 'Bull {version} is here',
     ready_title: 'Bull {version} is ready',
     installing_title: 'Updating Bull',

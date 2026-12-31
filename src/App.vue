@@ -10,6 +10,7 @@ import NchCopyHint from '@/components/common/NchCopyHint.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import UpdateDialog from '@/components/update/UpdateDialog.vue'
+import UpdateStaleNotice from '@/components/update/UpdateStaleNotice.vue'
 import { useAgentdRestart } from '@/composables/useAgentdRestart'
 import { useAppUpdateSchedule } from '@/composables/useAppUpdateSchedule'
 import { useColorSchemeApply } from '@/composables/useColorScheme'
@@ -18,6 +19,7 @@ import { usePendingWorktreeTidies } from '@/composables/usePendingWorktreeTidies
 import { usePushSync } from '@/composables/usePushSetting'
 import { usePushTap } from '@/composables/usePushTap'
 import { useRemoteChats } from '@/composables/useRemoteChats'
+import { useStaleApp } from '@/composables/useStaleApp'
 import { useThemeToggle } from '@/composables/useThemeToggle'
 import { useUiZoomApply } from '@/composables/useUiZoom'
 import { isBehindSheet } from '@/composables/useSheetDepth'
@@ -55,6 +57,12 @@ const needsToken = computed(() => {
   const { status, isSigningIn } = bridgeService.state
   return isSigningIn || status === 'needs_token' || status === 'rejected'
 })
+
+// The app window has its own updates; without the bridge the server has nothing to load either.
+const { isStale } = useStaleApp()
+const isStaleShown = computed(
+  () => !isDesktopApp() && isStale.value && !isBridgeUnreachable.value && !needsToken.value
+)
 </script>
 
 <template>
@@ -71,7 +79,7 @@ const needsToken = computed(() => {
       :style="{
         paddingBottom: `${pageKeyboardOffset}px`,
         '--safe-bottom': isPageKeyboardOpen ? '0px' : undefined,
-        '--safe-top': isBridgeUnreachable ? '0px' : undefined
+        '--safe-top': isBridgeUnreachable || isStaleShown ? '0px' : undefined
       }"
     >
       <BridgeTokenScreen v-if="needsToken" />
@@ -83,6 +91,7 @@ const needsToken = computed(() => {
             enter-from-class="opacity-0"
           >
             <BridgeUnreachableNotice v-if="isBridgeUnreachable" />
+            <UpdateStaleNotice v-else-if="isStaleShown" />
           </Transition>
         </div>
         <RouterView />
