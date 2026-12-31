@@ -5,6 +5,8 @@ import type { Point } from '@/utils/markup'
 const MIN_ZOOM = 1
 /** Makes the small print of four A4 pages side by side readable on a phone. */
 const MAX_ZOOM = 8
+/** A pinch let go this close to the fitted size meant the fitted size. */
+const SNAP_ZOOM = 1.05
 const STEP_ZOOM = 3
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_PX = 30
@@ -51,6 +53,8 @@ export const usePinchZoom = ({ stage, picture, zoom, isEnabled }: PinchZoomOptio
   let hasPinched = false
   /** Counts the glides; a newer one or a pinch ends the one before. */
   let glide = 0
+  /** What the last step here set; another value means the preview reset the zoom meanwhile. */
+  let written = zoom.value
   let lastTap: { time: number; at: Point } | null = null
 
   const shareAt = (at: Point): Point => {
@@ -60,7 +64,8 @@ export const usePinchZoom = ({ stage, picture, zoom, isEnabled }: PinchZoomOptio
   }
 
   const zoomTo = async (next: number, { share, at }: Anchor) => {
-    zoom.value = clampZoom(next)
+    written = clampZoom(next)
+    zoom.value = written
     await nextTick()
     const rect = picture.value?.getBoundingClientRect()
     if (!rect || !stage.value) return
@@ -76,11 +81,14 @@ export const usePinchZoom = ({ stage, picture, zoom, isEnabled }: PinchZoomOptio
     void transition(anchored, zoom.value, target, {
       duration: GLIDE_MS,
       easing: easeOut,
-      abort: () => id !== glide
+      abort: () => id !== glide || zoom.value !== written
     })
   }
   const toggleAt = (at: Point) => glideTo(zoom.value > MIN_ZOOM ? MIN_ZOOM : STEP_ZOOM, at)
 
+  const pinchFrom = (pair: [Touch, Touch]) => {
+    pinch = { distance: distanceOf(pair), zoom: zoom.value, share: shareAt(middleOf(pair)) }
+  }
   const startPinch = (event: TouchEvent) => {
     // The first finger of a new gesture ends what the last one was.
     if (event.touches.length === 1) hasPinched = false
@@ -90,7 +98,7 @@ export const usePinchZoom = ({ stage, picture, zoom, isEnabled }: PinchZoomOptio
     hasPinched = true
     lastTap = null
     glide++
-    pinch = { distance: distanceOf(pair), zoom: zoom.value, share: shareAt(middleOf(pair)) }
+    pinchFrom(pair)
   }
   const movePinch = (event: TouchEvent) => {
     const pair = pairOf(event)
@@ -100,7 +108,13 @@ export const usePinchZoom = ({ stage, picture, zoom, isEnabled }: PinchZoomOptio
     void zoomTo(next, { share: pinch.share, at: middleOf(pair) })
   }
   const endPinch = (event: TouchEvent) => {
-    if (event.touches.length < 2) pinch = null
+    if (!pinch) return
+    // Of three fingers another pair may stay, with a distance of its own.
+    const pair = pairOf(event)
+    if (pair) return pinchFrom(pair)
+    if (event.touches.length > 2) return
+    pinch = null
+    if (zoom.value < SNAP_ZOOM) zoom.value = MIN_ZOOM
   }
 
   // Not `dblclick`: iOS does not send it for taps.

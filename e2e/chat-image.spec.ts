@@ -190,22 +190,33 @@ test('two fingers enlarge the picture around the place between them', async ({ p
   const at = { x: fitted.x + fitted.width * 0.75, y: fitted.y + fitted.height * 0.5 }
 
   // Plain events that carry touches: Playwright has no pinch, and WebKit cannot construct touches.
-  await picture.evaluate(async (el, { x, y }) => {
-    const send = (type: string, spread: number | null) => {
-      const touches =
-        spread === null ? [] : [-spread, spread].map((by) => ({ clientX: x + by, clientY: y }))
-      el.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches })
-      )
-    }
-    send('touchstart', 20)
-    for (const spread of [40, 60, 80]) {
-      send('touchmove', spread)
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
-    send('touchend', null)
-  }, at)
+  const pinch = (spreads: number[]) =>
+    picture.evaluate(
+      async (el, { x, y, spreads }) => {
+        const send = (type: string, xs: number[]) =>
+          el.dispatchEvent(
+            Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+              touches: xs.map((by) => ({ clientX: x + by, clientY: y }))
+            })
+          )
+        const [first = 0, ...rest] = spreads
+        send('touchstart', [-first, first])
+        for (const spread of rest) {
+          send('touchmove', [-spread, spread])
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+        // A third finger comes, and one of the first two goes: the picture must not jump.
+        const last = rest.at(-1) ?? first
+        send('touchstart', [-last, last, last * 3])
+        send('touchend', [-last, last * 3])
+        send('touchmove', [-last, last * 3])
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        send('touchend', [])
+      },
+      { ...at, spreads }
+    )
 
+  await pinch([20, 40, 60, 80])
   const enlarged = await boxOf()
   expect(enlarged.width / fitted.width).toBeCloseTo(4, 1)
   expect(Math.abs(enlarged.x + enlarged.width * 0.75 - at.x)).toBeLessThan(2)
@@ -215,6 +226,23 @@ test('two fingers enlarge the picture around the place between them', async ({ p
   await expect.poll(async () => Math.round((await boxOf()).width)).toBe(Math.round(fitted.width))
   await preview.getByRole('button', { name: 'Zoom in' }).tap()
   await expect.poll(async () => (await boxOf()).width / fitted.width).toBeCloseTo(3, 1)
+
+  // Let go just above the fitted size is the fitted size, or paging by swipe would stay off.
+  await preview.getByRole('button', { name: 'Zoom out' }).tap()
+  await expect.poll(async () => Math.round((await boxOf()).width)).toBe(Math.round(fitted.width))
+  await pinch([50, 51])
+  await expect(preview.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+
+  // Closed while it still grows, it opens fitted again.
+  await preview.getByRole('button', { name: 'Zoom in' }).evaluate((zoomIn: HTMLElement) => {
+    zoomIn.click()
+    requestAnimationFrame(() =>
+      zoomIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    )
+  })
+  await expect(preview).toHaveCount(0)
+  await page.getByRole('button', { name: 'View Side view' }).click()
+  await expect(preview.getByRole('button', { name: 'Zoom in' })).toBeVisible()
 
   // Drawing happens on the whole picture.
   await preview.getByRole('button', { name: 'Mark up' }).tap()
