@@ -328,7 +328,7 @@ export default {
         '{account} ist voll, und kein Konto, das dieser Ordner nutzen darf, hat noch Platz. Bull schickt die Nachrichten beim Reset ab, auch wenn das Fenster zu ist.',
       wait_undone: 'Der Chat ist zurück auf {account} und wartet dort auf den Reset.',
       wait_login:
-        'Die Anmeldung von {account} ist abgelaufen. Melde dich unter Einstellungen › Konten neu an, dann geht der Chat weiter.',
+        'Die Anmeldung von {account} ist abgelaufen. Melde dich in der Bull-App am Computer unter Einstellungen › Konten neu an, dann geht der Chat weiter.',
       move_to: 'Auf {account} umziehen',
       move_once: 'Einmal auf {account}',
       send_now: 'Jetzt senden',
@@ -336,7 +336,7 @@ export default {
       queue_images: '+{n} Bild | +{n} Bilder',
       edit: 'Bearbeiten',
       remove: 'Nicht senden',
-      composer_placeholder: 'Weitere Nachricht kommt hinten in die Warteschlange …',
+      composer_placeholder: 'Kommt in die Warteschlange …',
       nudge_title: '{account}: noch {percent} % frei, Reset in {left} h',
       nudge_title_no_reset: '{account}: noch {percent} % frei',
       nudge_text: 'Nach diesem Turn auf {candidate} weitermachen? Der Chat läuft bis dahin normal.',
@@ -1786,6 +1786,8 @@ export default {
     open: 'Kontext ansehen'
   },
   update: {
+    stale: 'Es gibt eine neue Fassung. Ungesendeter Text geht beim Laden verloren.',
+    stale_reload: 'Neu laden',
     found_title: 'Bull {version} ist da',
     ready_title: 'Bull {version} ist bereit',
     installing_title: 'Bull wird aktualisiert',
