@@ -52,14 +52,17 @@ watchEffect(() => {
 
 // A browser reaches agentd through the bridge, which first wants this device's token.
 const isBridgeUnreachable = computed(() => bridgeService.state.isUnreachable)
-// The app window has its own updates; without the bridge the server has nothing to load either.
-const { isStale } = useStaleApp()
-const isStaleShown = computed(() => !isDesktopApp() && isStale.value && !isBridgeUnreachable.value)
 const needsToken = computed(() => {
   if (isDesktopApp()) return false
   const { status, isSigningIn } = bridgeService.state
   return isSigningIn || status === 'needs_token' || status === 'rejected'
 })
+
+// The app window has its own updates; without the bridge the server has nothing to load either.
+const { isStale } = useStaleApp()
+const isStaleShown = computed(
+  () => !isDesktopApp() && isStale.value && !isBridgeUnreachable.value && !needsToken.value
+)
 </script>
 
 <template>
