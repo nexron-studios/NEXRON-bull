@@ -170,3 +170,54 @@ test('a picture in the chat opens to look at, the drawing tools come with a clic
   await preview.getByRole('button', { name: 'Discard' }).click()
   await expect(preview.locator('canvas')).toHaveCount(0)
 })
+
+test('two fingers enlarge the picture around the place between them', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 640, 'phones only')
+  await page.goto('/?tab=t1')
+  await page.locator('[data-label="Side view"]').scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'View Side view' }).click()
+  const preview = page.getByRole('dialog')
+  const picture = preview.locator('img')
+  await expect(picture).toBeVisible()
+  // The preview zooms in while it opens; its boxes hold only afterwards.
+  await page.waitForTimeout(400)
+  const boxOf = async () => {
+    const box = await picture.boundingBox()
+    if (!box) throw new Error('the picture has no box')
+    return box
+  }
+  const fitted = await boxOf()
+  const at = { x: fitted.x + fitted.width * 0.75, y: fitted.y + fitted.height * 0.5 }
+
+  // Plain events that carry touches: Playwright has no pinch, and WebKit cannot construct touches.
+  await picture.evaluate(async (el, { x, y }) => {
+    const send = (type: string, spread: number | null) => {
+      const touches =
+        spread === null ? [] : [-spread, spread].map((by) => ({ clientX: x + by, clientY: y }))
+      el.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches })
+      )
+    }
+    send('touchstart', 20)
+    for (const spread of [40, 60, 80]) {
+      send('touchmove', spread)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    send('touchend', null)
+  }, at)
+
+  const enlarged = await boxOf()
+  expect(enlarged.width / fitted.width).toBeCloseTo(4, 1)
+  expect(Math.abs(enlarged.x + enlarged.width * 0.75 - at.x)).toBeLessThan(2)
+
+  // The button is the way without a gesture.
+  await preview.getByRole('button', { name: 'Zoom out' }).tap()
+  await expect.poll(async () => Math.round((await boxOf()).width)).toBe(Math.round(fitted.width))
+  await preview.getByRole('button', { name: 'Zoom in' }).tap()
+  await expect.poll(async () => (await boxOf()).width / fitted.width).toBeCloseTo(3, 1)
+
+  // Drawing happens on the whole picture.
+  await preview.getByRole('button', { name: 'Mark up' }).tap()
+  await expect(preview.locator('canvas')).toBeVisible()
+  await expect.poll(async () => (await boxOf()).width).toBeLessThanOrEqual(fitted.width)
+})
