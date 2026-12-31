@@ -410,16 +410,16 @@ html.dark {
 }
 
 /* Phones: keep bars and the composer clear of the notch and the home indicator. */
-/* In a home screen app iOS blurs the notch and about 32 px below it; an opaque fixed bar over the
-   notch changed nothing (27.12.2026). Measured on an iPhone: 24 px lower, the bars' text is sharp.
-   `min`: nothing without a notch. */
+/* In a home screen app iOS blurs about 32 px below its status bar. It may start the page under that
+   bar and report an inset of 0 (measured on an iPhone, 31.12.2026), so the 24 px that bring the
+   bars' text below the blur never depend on the inset. */
 :root {
   --notch: env(safe-area-inset-top);
 }
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) {
     :root {
-      --notch: calc(env(safe-area-inset-top) + min(24px, env(safe-area-inset-top)));
+      --notch: calc(env(safe-area-inset-top) + 24px);
     }
   }
 }

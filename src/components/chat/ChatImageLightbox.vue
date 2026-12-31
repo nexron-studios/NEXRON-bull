@@ -226,10 +226,11 @@ watch([isPhone, isOpen, markup.strokes, markup.isDirty], ([phone, open, strokes,
             ref="stage"
             :image="current"
             :natural
-            :zoom="1"
+            :zoom="isMarking ? 1 : zoom"
             :is-marking
             :can-page="hasSeveral"
             is-phone
+            @update:zoom="zoom = $event"
             @step="step"
             @load="natural = $event"
           />
@@ -263,7 +264,7 @@ watch([isPhone, isOpen, markup.strokes, markup.isDirty], ([phone, open, strokes,
             class="w-full"
             :image="current"
             :natural
-            :zoom
+            v-model:zoom="zoom"
             :is-marking
             :can-page="hasSeveral"
             :is-phone="false"
